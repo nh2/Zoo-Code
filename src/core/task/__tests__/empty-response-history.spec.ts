@@ -172,7 +172,7 @@ function countSavedResults(messages: ApiMessage[], toolUseId: string): number {
 /** The sink chain a resumed task uses: effective history, user-turn merge, then the provider conversion. */
 function outgoingToolResultCount(messages: ApiMessage[], toolUseId: string): number {
 	const effective = getEffectiveApiHistory(messages)
-	const merged = mergeConsecutiveApiMessages(effective, { roles: ["user"] })
+	const merged = mergeConsecutiveApiMessages(effective, { roles: ["user"] }).messages
 	const payload: OpenAI.Chat.ChatCompletionMessageParam[] = convertToOpenAiMessages(merged)
 	return payload.filter((message) => message.role === "tool" && message.tool_call_id === toolUseId).length
 }
