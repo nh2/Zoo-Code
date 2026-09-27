@@ -1,6 +1,7 @@
 import { Anthropic } from "@anthropic-ai/sdk"
 
 import { filterNonAnthropicBlocks, VALID_ANTHROPIC_BLOCK_TYPES } from "../anthropic-filter"
+import { CLAUDE_THINKING_ISSUER, type IssuedThinkingBlock } from "../stream"
 
 describe("anthropic-filter", () => {
 	describe("VALID_ANTHROPIC_BLOCK_TYPES", () => {
@@ -21,6 +22,29 @@ describe("anthropic-filter", () => {
 	})
 
 	describe("filterNonAnthropicBlocks", () => {
+		it("removes Zoo's issuer marker from thinking blocks, which the API would reject", () => {
+			const thinking: IssuedThinkingBlock = {
+				type: "thinking",
+				thinking: "Plan.",
+				signature: "sig",
+				issuer: CLAUDE_THINKING_ISSUER,
+			}
+			const redacted: IssuedThinkingBlock = {
+				type: "redacted_thinking",
+				data: "AQID",
+				issuer: CLAUDE_THINKING_ISSUER,
+			}
+			const messages: Anthropic.Messages.MessageParam[] = [
+				{ role: "assistant", content: [thinking, redacted, { type: "text", text: "Done." }] },
+			]
+
+			expect(filterNonAnthropicBlocks(messages)[0].content).toEqual([
+				{ type: "thinking", thinking: "Plan.", signature: "sig" },
+				{ type: "redacted_thinking", data: "AQID" },
+				{ type: "text", text: "Done." },
+			])
+		})
+
 		it("should pass through messages with string content", () => {
 			const messages: Anthropic.Messages.MessageParam[] = [
 				{ role: "user", content: "Hello" },

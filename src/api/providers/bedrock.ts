@@ -46,6 +46,7 @@ import {
 import { TelemetryService } from "@roo-code/telemetry"
 
 import type { ApiStream, ApiStreamChunk } from "../transform/stream"
+import { CLAUDE_THINKING_ISSUER } from "../transform/stream"
 import { BaseProvider } from "./base-provider"
 import { logger } from "../../utils/logging"
 import { Package } from "../../shared/package"
@@ -77,8 +78,9 @@ interface BedrockInferenceConfig {
  * (for example `reasoning_extraction`). Bedrock reports such refusals only as `content_filtered` otherwise.
  * See #1820.
  *
- * ConverseStream resolves these pointers against the native streaming `message_delta` event,
- * where the field sits under `delta`, not against the non-streaming message.
+ * ConverseStream resolves these pointers against the final `message_delta` event of Anthropic's
+ * streaming format, where the field sits under `delta`, not against the non-streaming message.
+ * AWS doesn't document this; Vercel's AI SDK found the same for `/delta/stop_sequence`.
  * Verified live on 2026-09-27: `/stop_details` came back as nothing,
  * while `/delta/stop_details` returned `{"delta":{"stop_details":null}}` in
  * `messageStop.additionalModelResponseFields` on an ordinary turn.
@@ -86,6 +88,7 @@ interface BedrockInferenceConfig {
  *
  * - https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback#what-a-refusal-looks-like
  * - https://docs.aws.amazon.com/bedrock/latest/userguide/conversation-inference.html#converse-additional-model-response-field-paths
+ * - https://github.com/vercel/ai/commit/afe9730ab7e1d187b5b18b829636046ef5b8eb06
  */
 const ANTHROPIC_RESPONSE_FIELD_PATHS = ["/delta/stop_details"]
 
@@ -123,6 +126,68 @@ const PROGRESS_UPDATE_MODEL_PATTERNS = [
 ] as const
 const THINKING_DISPLAY_UPDATES_BETA = "thinking-display-updates-2026-08-18"
 
+/**
+ * Thinking blocks are sent back to these models with their signatures, across the whole history,
+ * so the model keeps its earlier reasoning instead of starting over at each step.
+ * Anthropic's guidance (thinking#preserving-thinking-blocks):
+ *
+ * > Required: within a tool-use turn, pass thinking blocks back.
+ * > Recommended: across turns, pass everything back.
+ * > Allowed: outside tool use, omit prior turns' thinking.
+ *
+ * Bedrock accepted round-tripped `reasoningContent` blocks for Opus 5.5, Fable 5 and Fable 5.1
+ * in a live test (2026-09-27). The other models are here because AWS documents preserved thinking
+ * for them; Mythos 5.1, Mythos 5.2, Fable 5.2, Sonnet 5.5 and Haiku 5.5 weren't tested.
+ */
+const THINKING_ROUND_TRIP_MODEL_PATTERNS = [
+	"opus-5-5", // Claude Opus 5.5
+	"fable-5", // Claude Fable 5, 5.1 and 5.2
+	"mythos-5-1", // Claude Mythos 5.1
+	"mythos-5-2", // Claude Mythos 5.2
+	"sonnet-5-5", // Claude Sonnet 5.5
+	"haiku-5-5", // Claude Haiku 5.5
+] as const
+
+/**
+ * Fable 5.2, Mythos 5.2, Fable 5.1, Opus 5.5, Sonnet 5.5 and Haiku 5.5 bind each thinking block
+ * to the conversation prefix before it: an edited system prompt, tool list or earlier message
+ * makes the block invalid. Zoo edits the prefix (condensing, mode switches, environment details),
+ * so `drop_block` asks the API to drop invalid blocks rather than reject the request.
+ * By default the API rejects it on Fable 5.2 and Mythos 5.2, and on the others for AWS accounts
+ * that first used Claude on Bedrock on or after 2026-08-31.
+ * It's sent to every round-trip model, not only those:
+ * AWS says Mythos 5.1 "records the same signature but doesn't run" the check,
+ * and doesn't mention Fable 5, so sending it keeps them safe if that changes.
+ * The live test accepted it on Opus 5.5, Fable 5 and Fable 5.1, including after a system-prompt edit.
+ *
+ * On Sonnet 5.5 and Haiku 5.5, `block_binding` works only with adaptive thinking,
+ * so blocks are sent back only in requests with adaptive thinking (see `createMessage`).
+ *
+ * Switching models needs no handling here. Each model reads thinking blocks only from some other
+ * models (a table per model pair in the AWS docs), and the API drops the rest without an error;
+ * after a switch back, they are read again. The same applies to blocks from another account.
+ *
+ * Zoo can't tell which blocks were dropped, because it uses ConverseStream.
+ * The API lists them in `input_transformations`, which it puts in the `message_start` event
+ * of Anthropic's own streaming format (what InvokeModelWithResponseStream returns unchanged).
+ * AWS documents that ConverseStream returns any field requested in `additionalModelResponseFieldPaths`,
+ * but we observe the opposite for this field (live test, 2026-09-27):
+ * ConverseStream only resolved paths into the final `message_delta` event
+ * (the same behaviour noted at `ANTHROPIC_RESPONSE_FIELD_PATHS`, which Vercel's AI SDK also found).
+ * `/delta/stop_details` and `/usage` came back; `/input_transformations` and
+ * `/message/input_transformations` did not.
+ * Non-streaming Converse and InvokeModelWithResponseStream did return `input_transformations`.
+ *
+ * - https://platform.claude.com/docs/en/build-with-claude/thinking#preserving-thinking-blocks
+ * - https://platform.claude.com/docs/en/build-with-claude/preserved-thinking
+ * - https://docs.aws.amazon.com/bedrock/latest/userguide/claude-messages-thinking-block-binding.html
+ * - https://docs.aws.amazon.com/bedrock/latest/userguide/conversation-inference.html#converse-additional-model-response-field-paths
+ * - https://repost.aws/questions/QUJqYEmLvUTSOCZ6FkRCiqjA (question we asked)
+ */
+const THINKING_BINDING_CONTROLS_BETA = "thinking-binding-controls-2026-08-01"
+
+type ThinkingBlockBinding = { prefix_mismatch_behavior: "error" | "drop_block" }
+
 // Define interface for Bedrock additional model request fields
 // This includes thinking configuration, 1M context beta, and other model-specific parameters
 interface BedrockAdditionalModelFields {
@@ -136,6 +201,7 @@ interface BedrockAdditionalModelFields {
 				type: "adaptive"
 				// "updates" returns only progress-update text, "summarized" also reasoning summaries.
 				display?: "summarized" | "updates" | "omitted"
+				block_binding?: ThinkingBlockBinding
 		  }
 		| { type: "disabled" }
 		| { type: "between_tools" }
@@ -206,6 +272,8 @@ interface ContentBlockDeltaEvent {
 		// AWS SDK structure for reasoning content deltas
 		reasoningContent?: {
 			text?: string
+			signature?: string
+			redactedContent?: Uint8Array
 		}
 		// Tool use input delta
 		toolUse?: {
@@ -233,6 +301,7 @@ export interface StreamEvent {
 	}
 	contentBlockStart?: ContentBlockStartEvent
 	contentBlockDelta?: ContentBlockDeltaEvent
+	contentBlockStop?: { contentBlockIndex?: number }
 	// Exception events that arrive in-band rather than being thrown
 	internalServerException?: BedrockStreamException
 	modelStreamErrorException?: BedrockStreamException
@@ -427,6 +496,12 @@ export class AwsBedrockHandler extends BaseProvider implements SingleCompletionH
 		return PROGRESS_UPDATE_MODEL_PATTERNS.some((pattern) => baseModelId.includes(pattern))
 	}
 
+	/** Models whose thinking blocks are round-tripped; see THINKING_ROUND_TRIP_MODEL_PATTERNS. */
+	private roundTripsThinking(modelId: string): boolean {
+		const baseModelId = this.parseBaseModelId(modelId)
+		return THINKING_ROUND_TRIP_MODEL_PATTERNS.some((pattern) => baseModelId.includes(pattern))
+	}
+
 	private isAdaptiveThinkingModel(modelId: string): boolean {
 		const baseModelId = this.getCapabilityModelId(modelId)
 		return (
@@ -526,14 +601,6 @@ export class AwsBedrockHandler extends BaseProvider implements SingleCompletionH
 					}`
 				: "default_conversation"
 
-		const formatted = this.convertToBedrockConverseMessages(
-			messages,
-			systemPrompt,
-			usePromptCache,
-			modelConfig.info,
-			conversationId,
-		)
-
 		let additionalModelRequestFields: BedrockAdditionalModelFields | undefined
 		let thinkingEnabled = false
 
@@ -626,6 +693,19 @@ export class AwsBedrockHandler extends BaseProvider implements SingleCompletionH
 			})
 		}
 
+		// Without adaptive thinking the request can't carry `block_binding` (see THINKING_BINDING_CONTROLS_BETA),
+		// so no thinking block is sent back. AWS allows removing all of them.
+		const keepThinking =
+			this.roundTripsThinking(modelConfig.id) && additionalModelRequestFields?.thinking?.type === "adaptive"
+		const formatted = this.convertToBedrockConverseMessages(
+			messages,
+			systemPrompt,
+			usePromptCache,
+			modelConfig.info,
+			conversationId,
+			keepThinking,
+		)
+
 		// Add anthropic_beta headers for various features
 		// Start with an empty array and add betas as needed
 		const anthropicBetas: string[] = []
@@ -652,6 +732,13 @@ export class AwsBedrockHandler extends BaseProvider implements SingleCompletionH
 		}
 		const thinkingTextChunk = (text: string): ApiStreamChunk =>
 			thinkingTextIsProgressUpdate ? { type: "progress_update", text } : { type: "reasoning", text }
+
+		if (keepThinking && thinkingDisplay?.type === "adaptive") {
+			thinkingDisplay.block_binding = { prefix_mismatch_behavior: "drop_block" }
+			anthropicBetas.push(THINKING_BINDING_CONTROLS_BETA)
+		}
+		// Reasoning blocks of this response by content-block index, emitted whole at contentBlockStop.
+		const thinkingBlocks = new Map<number, { text: string; signature: string; redacted?: Uint8Array }>()
 
 		// Apply anthropic_beta to additionalModelRequestFields if any betas are needed
 		if (anthropicBetas.length > 0) {
@@ -897,9 +984,21 @@ export class AwsBedrockHandler extends BaseProvider implements SingleCompletionH
 					// - delta.text: standard text content
 					// - delta.toolUse.input: tool input arguments
 					if (delta) {
+						const reasoning = delta.reasoningContent
+						if (keepThinking && reasoning) {
+							const index = cbDelta.contentBlockIndex ?? 0
+							const block = thinkingBlocks.get(index) ?? { text: "", signature: "" }
+							block.text += reasoning.text ?? ""
+							block.signature += reasoning.signature ?? ""
+							if (reasoning.redactedContent) {
+								block.redacted = reasoning.redactedContent
+							}
+							thinkingBlocks.set(index, block)
+						}
+
 						// Check for reasoningContent property (AWS SDK structure)
-						if (delta.reasoningContent?.text) {
-							yield thinkingTextChunk(delta.reasoningContent.text)
+						if (reasoning?.text) {
+							yield thinkingTextChunk(reasoning.text)
 							continue
 						}
 
@@ -923,6 +1022,32 @@ export class AwsBedrockHandler extends BaseProvider implements SingleCompletionH
 								type: "text",
 								text: delta.text,
 							}
+						}
+					}
+					continue
+				}
+				if (streamEvent.contentBlockStop) {
+					const index = streamEvent.contentBlockStop.contentBlockIndex ?? 0
+					const block = thinkingBlocks.get(index)
+					thinkingBlocks.delete(index)
+					if (block?.redacted) {
+						yield {
+							type: "thinking_block",
+							block: {
+								type: "redacted_thinking",
+								data: Buffer.from(block.redacted).toString("base64"),
+								issuer: CLAUDE_THINKING_ISSUER,
+							},
+						}
+					} else if (block?.signature) {
+						yield {
+							type: "thinking_block",
+							block: {
+								type: "thinking",
+								thinking: block.text,
+								signature: block.signature,
+								issuer: CLAUDE_THINKING_ISSUER,
+							},
 						}
 					}
 					continue
@@ -1137,9 +1262,11 @@ export class AwsBedrockHandler extends BaseProvider implements SingleCompletionH
 		usePromptCache: boolean = false,
 		modelInfo?: any,
 		conversationId?: string, // Optional conversation ID to track cache points across messages
+		keepThinking = false,
 	): { system: SystemContentBlock[]; messages: Message[] } {
 		// First convert messages using shared converter for proper image handling
 		const convertedMessages = sharedConverter(anthropicMessages as Anthropic.Messages.MessageParam[], {
+			keepThinking,
 			preserveReasoning: modelInfo?.preserveReasoning === true,
 		})
 
