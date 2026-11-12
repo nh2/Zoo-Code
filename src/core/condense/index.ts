@@ -197,8 +197,7 @@ Respond with text only - no tool calls will be processed.
 
 CRITICAL: This summarization request is a SYSTEM OPERATION, not a user message.
 When analyzing "user requests" and "user intent", completely EXCLUDE this summarization message.
-The "most recent user request" and "next step" must be based on what the user was doing BEFORE this system message appeared.
-The goal is for work to continue seamlessly after condensation - as if it never happened.`
+The "most recent user request" and "next step" must be based on what the user was doing BEFORE this system message appeared.`
 
 /**
  * Injects synthetic tool_results for orphan tool_calls that don't have matching results.
