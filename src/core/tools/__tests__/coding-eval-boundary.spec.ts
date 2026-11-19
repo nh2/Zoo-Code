@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 import type { AgentFixture } from "../../../../scripts/agent-evals/contract"
 import type { Task } from "../../task/Task"
 import { DispatchState } from "../../task/dispatchState"
+import { TaskCommandAllowlist } from "../../task/TaskCommandAllowlist"
 import { presentAssistantMessage } from "../../assistant-message/presentAssistantMessage"
 import { executeCommandTool } from "../ExecuteCommandTool"
 import { validateToolUse } from "../validateToolUse"
@@ -29,7 +30,8 @@ describe("coding eval host command boundary", () => {
 	)
 })
 
-vi.mock("../ExecuteCommandTool", () => ({
+vi.mock("../ExecuteCommandTool", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../ExecuteCommandTool")>()),
 	executeCommandTool: { handle: vi.fn().mockResolvedValue(undefined) },
 }))
 vi.mock("@roo-code/telemetry", () => ({
@@ -69,6 +71,7 @@ describe("coding eval command dispatch", () => {
 			],
 			userMessageContent: [],
 			activeToolContexts: new Map(),
+			commandAllowlist: new TaskCommandAllowlist(),
 			consecutiveMistakeCount: 0,
 			getTaskMode: vi.fn().mockResolvedValue(mode),
 			recordToolUsage: vi.fn(),
