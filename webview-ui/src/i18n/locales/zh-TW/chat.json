@@ -302,6 +302,16 @@
 		"pid": "（PID：{{pid}}）",
 		"clickToEditPattern": "點擊以編輯模式"
 	},
+	"cancelWithReason": {
+		"menuTooltip": "更多中止選項",
+		"menuItem": "附帶原因中止…",
+		"title": "附帶原因中止",
+		"description": "這會停止執行，並將你的原因與結果一起傳送給模型。",
+		"placeholder": "為什麼要中止？應該改做什麼？",
+		"keepRunning": "繼續執行",
+		"submit": "中止並傳送",
+		"tooLate": "附帶原因的中止未生效：它已經結束了。你的原因已放回聊天輸入框。"
+	},
 	"text": {
 		"rooSaid": "Zoo 說",
 		"rooProgressUpdate": "Zoo（進度更新）",
