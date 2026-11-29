@@ -8,6 +8,10 @@ type QueueTaskTestAccess = {
 	saveClineMessages: () => Promise<boolean>
 	addToClineMessages: () => Promise<void>
 	lastMessageTs?: number
+	condenseContextWithActiveApi: () => Promise<void>
+	activeManualCondenses: number
+	activeApiWork: number
+	retiredApis: Set<unknown>
 }
 
 const getQueueTaskTestAccess = (task: Task) => task as unknown as QueueTaskTestAccess
@@ -54,6 +58,39 @@ describe("Task.ask queued message drain", () => {
 		expect(result.response).toBe("messageResponse")
 		expect(result.text).toBe("picked answer")
 	})
+
+	it.each(["resolves", "rejects"] as const)(
+		"keeps a queued follow-up answer until a manual condense %s",
+		async (outcome) => {
+			const task = await createTask()
+			const access = getQueueTaskTestAccess(task)
+			access.activeManualCondenses = 0
+			access.activeApiWork = 0
+			access.retiredApis = new Set()
+			let finishCondense!: () => void
+			access.condenseContextWithActiveApi = () =>
+				new Promise<void>((resolve, reject) => {
+					finishCondense = () => (outcome === "resolves" ? resolve() : reject(new Error("condense failed")))
+				})
+
+			let answered = false
+			const askPromise = task.ask("followup", "Condense now?", false).finally(() => {
+				answered = true
+			})
+			const condensing = task.condenseContext().catch(() => {})
+			task.messageQueueService.addMessage("picked answer")
+
+			// Several ask poll intervals (100 ms) pass while the condense runs.
+			await new Promise((resolve) => setTimeout(resolve, 350))
+			expect(answered).toBe(false)
+			expect(task.messageQueueService.messages.map((m) => m.text)).toEqual(["picked answer"])
+
+			finishCondense()
+			await condensing
+
+			await expect(askPromise).resolves.toMatchObject({ response: "messageResponse", text: "picked answer" })
+		},
+	)
 
 	it("forwards the queued message segments to the ask response", async () => {
 		const task = await createTask()

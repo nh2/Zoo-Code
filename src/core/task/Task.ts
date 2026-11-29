@@ -512,6 +512,8 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 	 * cleared by the per-turn reset beside `didToolFailInCurrentTurn`.
 	 */
 	private blanketDeniedCommandThisTurn = false
+	/** A pending ask must not consume queued messages while a manual condense rewrites the history. */
+	private activeManualCondenses = 0
 	public lastMessageTs?: number
 	private autoApprovalTimeoutRef?: NodeJS.Timeout
 
@@ -1495,7 +1497,11 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 	 * is outstanding.
 	 */
 	private mayDrainQueuedMessageForAsk(): boolean {
-		return !this.blanketDeniedCommandThisTurn && this.messageQueueService.hasUnclaimed()
+		return (
+			!this.blanketDeniedCommandThisTurn &&
+			!this.activeManualCondenses &&
+			this.messageQueueService.hasUnclaimed()
+		)
 	}
 
 	/**
@@ -2879,9 +2885,11 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 
 	public async condenseContext(): Promise<void> {
 		const endApiWork = this.beginApiWork()
+		this.activeManualCondenses++
 		try {
 			await this.condenseContextWithActiveApi()
 		} finally {
+			this.activeManualCondenses--
 			endApiWork()
 		}
 	}
