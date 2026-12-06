@@ -3510,6 +3510,65 @@ describe("ClineProvider", () => {
 		})
 	})
 
+	test("postMessageToWebview sends full messages to a webview that did not announce patch support", async () => {
+		await provider.resolveWebviewView(mockWebviewView)
+		const clineMessages: ClineMessage[] = [{ ts: 1, type: "say", say: "text", text: "first" }]
+
+		for (const clineMessagesSeq of [1, 2]) {
+			await provider.postMessageToWebview({
+				type: "state",
+				state: { currentTaskId: "t", clineMessagesSeq, clineMessages },
+			})
+			expect((mockPostMessage.mock.calls.at(-1)![0] as ExtensionMessage).state!.clineMessages).toEqual(
+				clineMessages,
+			)
+		}
+	})
+
+	test("postMessageToWebview sends later sequenced states as patches until the webview requests a resync", async () => {
+		await provider.resolveWebviewView(mockWebviewView)
+		const messageHandler = vi.mocked(mockWebviewView.webview.onDidReceiveMessage).mock.calls[0][0] as (
+			message: unknown,
+		) => Promise<void>
+		await messageHandler({ type: "webviewDidLaunch", acceptsClineMessagesPatch: true })
+		const toolText = JSON.stringify({ tool: "appliedDiff", path: "a.ts", originalContent: "original\n".repeat(50) })
+		const messages: ClineMessage[] = [
+			{ ts: 1, type: "say", say: "text", text: "first" },
+			{ ts: 2, type: "say", say: "text", text: "second" },
+		]
+		const post = (clineMessagesSeq: number) =>
+			provider.postMessageToWebview({
+				type: "state",
+				state: { currentTaskId: "t", clineMessagesSeq, clineMessages: messages },
+			})
+		// The launch handler keeps posting other message types in the background.
+		const lastState = () =>
+			(mockPostMessage.mock.calls as [ExtensionMessage][])
+				.map(([m]) => m)
+				.filter((m) => m.type === "state")
+				.at(-1)!.state!
+
+		// Above the seqs of the full state the launch posted.
+		await post(101)
+		expect(lastState().clineMessages).toHaveLength(2)
+
+		messages.push({ ts: 3, type: "ask", ask: "tool", text: toolText })
+		await post(102)
+		const { clineMessages, clineMessagesPatch } = lastState()
+		expect(clineMessages).toBeUndefined()
+		expect(clineMessagesPatch).toMatchObject({ baseSeq: 101, length: 3 })
+		expect(clineMessagesPatch!.changes.map(([index]) => index)).toEqual([2])
+		expect(JSON.parse(clineMessagesPatch!.changes[0][1].text!)).toEqual({
+			tool: "appliedDiff",
+			path: "a.ts",
+			originalContentLength: "original\n".length * 50,
+		})
+
+		await messageHandler({ type: "requestClineMessagesResync" })
+		expect(lastState().clineMessages).toBeDefined()
+		expect(lastState().clineMessagesPatch).toBeUndefined()
+	})
+
 	describe("theme fixture probes", () => {
 		const fixture = {
 			themeId: "Default Dark Modern",

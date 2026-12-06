@@ -159,6 +159,7 @@ import { TaskTitleService } from "../task-title/TaskTitleService"
 import { getNonce } from "./getNonce"
 import { getUri } from "./getUri"
 import { omitOriginalContentFromExtensionMessage } from "./stripOriginalContent"
+import { ClineMessagesSync } from "./clineMessagesSync"
 import { REQUESTY_BASE_URL } from "../../shared/utils/requesty"
 import { validateAndFixToolResultIds } from "../task/validateToolResultIds"
 import { PendingEditOperationStore, type PendingEditOperationInput } from "./PendingEditOperationStore"
@@ -418,6 +419,7 @@ export class ClineProvider
 	 * Used by the frontend to reject stale state that arrives out-of-order.
 	 */
 	private clineMessagesSeq = 0
+	private readonly clineMessagesSync = new ClineMessagesSync()
 
 	public isViewLaunched = false
 	public settingsImportedAt?: number
@@ -1228,6 +1230,7 @@ export class ClineProvider
 		const epoch = this.webviewRecoveryEpoch
 		this.pendingSidebarRecovery = false
 		this.view = webviewView
+		this.clineMessagesSync.reset(false)
 		const inTabMode = "onDidChangeViewState" in webviewView
 		this.diagnosticsRecorder.record({
 			boundary: "provider",
@@ -1791,7 +1794,12 @@ export class ClineProvider
 		}
 
 		try {
-			const delivered = await this.view?.webview.postMessage(omitOriginalContentFromExtensionMessage(message))
+			// Encoding must happen in posting order, so nothing may be awaited before the post.
+			const outgoing =
+				message.type === "state" && message.state && this.view
+					? { ...message, state: this.clineMessagesSync.encode(message.state) }
+					: message
+			const delivered = await this.view?.webview.postMessage(omitOriginalContentFromExtensionMessage(outgoing))
 			this.diagnosticsRecorder.record({
 				boundary: "webview-out",
 				phase: delivered ? "success" : "failure",
@@ -3050,6 +3058,11 @@ export class ClineProvider
 	async refreshWorkspace() {
 		this.currentWorkspacePath = getWorkspacePath()
 		await this.postStateToWebview()
+	}
+
+	/** The next state push carries all messages; for a (re)launched webview or one that lost track of them. */
+	resetClineMessagesSync(patchesAccepted?: boolean): void {
+		this.clineMessagesSync.reset(patchesAccepted)
 	}
 
 	async postStateToWebview() {

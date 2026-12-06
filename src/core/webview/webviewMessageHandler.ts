@@ -604,11 +604,16 @@ export const webviewMessageHandler = async (
 				provider.resolveWebviewThemeFixtureProbe(message.requestId, message.themeFixture)
 			}
 			break
+		case "requestClineMessagesResync":
+			provider.resetClineMessagesSync()
+			await provider.postStateToWebviewWithoutTaskHistory()
+			break
 		case "webviewDidLaunch":
 			// Load custom modes first
 			const customModes = await provider.customModesManager.getCustomModes()
 			await updateGlobalState("customModes", customModes)
 
+			provider.resetClineMessagesSync(message.acceptsClineMessagesPatch === true)
 			await provider.postStateToWebview()
 			void provider.workspaceTracker
 				?.initializeFilePaths()

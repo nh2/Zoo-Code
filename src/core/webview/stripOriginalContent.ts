@@ -77,6 +77,12 @@ export function omitOriginalContentFromExtensionMessage(message: ExtensionMessag
 		}
 	}
 
+	const patch = message.type === "state" ? message.state?.clineMessagesPatch : undefined
+	if (patch) {
+		const changes = patch.changes.map(([index, m]): [number, ClineMessage] => [index, omitOriginalContent(m)])
+		return { ...message, state: { ...message.state, clineMessagesPatch: { ...patch, changes } } }
+	}
+
 	if (message.type === "messageUpdated" && message.clineMessage) {
 		return { ...message, clineMessage: omitOriginalContent(message.clineMessage) }
 	}

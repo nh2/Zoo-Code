@@ -7,6 +7,7 @@ import {
 	type ExperimentId,
 	type ExtensionState,
 	type ClineMessage,
+	type ClineMessagesPatch,
 	type ExtensionMessage,
 	type MarketplaceItem,
 	type MarketplaceInstalledMetadata,
@@ -21,8 +22,10 @@ import {
 	useExtensionState,
 	mergeExtensionState,
 	createInitialExtensionState,
+	applyClineMessagesPatch,
 } from "../ExtensionStateContext"
 import { StringCache } from "@/utils/stringCache"
+import { vscode } from "@/utils/vscode"
 
 const TestComponent = () => {
 	const {
@@ -915,6 +918,107 @@ describe("ExtensionStateContext", () => {
 				modelTemperature: 0.7, // Should add this from partial update
 			}),
 		)
+	})
+})
+
+describe("clineMessagesPatch", () => {
+	const msg = (ts: number, text = `m${ts}`) => ({ ts, type: "say", say: "text", text }) as ClineMessage
+	const seed = [msg(1), msg(2), msg(3)]
+
+	afterEach(() => {
+		vi.restoreAllMocks()
+	})
+
+	const renderSeeded = () =>
+		render(
+			<ExtensionStateContextProvider
+				initialState={{ currentTaskId: "task-a", clineMessagesSeq: 5, clineMessages: seed }}>
+				<TestComponent />
+			</ExtensionStateContextProvider>,
+		)
+
+	const dispatchState = (state: Partial<ExtensionState>) =>
+		act(() => {
+			window.dispatchEvent(new MessageEvent("message", { data: { type: "state", state } }))
+		})
+
+	it("applies a patch against the last applied messages", () => {
+		const postMessage = vi.spyOn(vscode, "postMessage")
+		renderSeeded()
+
+		dispatchState({
+			currentTaskId: "task-a",
+			clineMessagesSeq: 6,
+			clineMessagesPatch: {
+				baseSeq: 5,
+				length: 4,
+				changes: [
+					[1, msg(2, "changed")],
+					[3, msg(4)],
+				],
+			},
+		})
+		expectMessages([msg(1), msg(2, "changed"), msg(3), msg(4)])
+
+		dispatchState({
+			currentTaskId: "task-a",
+			clineMessagesSeq: 7,
+			clineMessagesPatch: { baseSeq: 6, length: 2, changes: [] },
+		})
+		expectMessages([msg(1), msg(2, "changed")])
+		expect(postMessage).not.toHaveBeenCalledWith({ type: "requestClineMessagesResync" })
+	})
+
+	it.each([
+		["another base", { currentTaskId: "task-a", baseSeq: 4 }],
+		["another task", { currentTaskId: "task-b", baseSeq: 5 }],
+	])("keeps the messages and requests one resync for a patch against %s", (_name, { currentTaskId, baseSeq }) => {
+		const postMessage = vi.spyOn(vscode, "postMessage")
+		renderSeeded()
+
+		for (const seq of [6, 7]) {
+			dispatchState({
+				currentTaskId,
+				mode: `mode-${seq}`,
+				clineMessagesSeq: seq,
+				clineMessagesPatch: { baseSeq, length: 4, changes: [[3, msg(4)]] },
+			})
+		}
+		expectMessages(seed)
+		expect(screen.getByTestId("current-task-id").textContent).toBe("task-a")
+		const resyncs = postMessage.mock.calls.filter(([m]) => m.type === "requestClineMessagesResync")
+		expect(resyncs).toHaveLength(1)
+
+		// The full resync push re-arms the request.
+		dispatchState({ currentTaskId, clineMessagesSeq: 8, clineMessages: [msg(9)] })
+		expectMessages([msg(9)])
+		dispatchState({
+			currentTaskId,
+			clineMessagesSeq: 9,
+			clineMessagesPatch: { baseSeq: 1, length: 1, changes: [] },
+		})
+		expect(postMessage.mock.calls.filter(([m]) => m.type === "requestClineMessagesResync")).toHaveLength(2)
+	})
+
+	it.each<[string, Omit<ClineMessagesPatch, "baseSeq">, ClineMessage[] | undefined]>([
+		[
+			"appends and replaces",
+			{
+				length: 4,
+				changes: [
+					[0, msg(0)],
+					[3, msg(4)],
+				],
+			},
+			[msg(0), msg(2), msg(3), msg(4)],
+		],
+		["truncates", { length: 1, changes: [] }, [msg(1)]],
+		["leaves a gap", { length: 5, changes: [[4, msg(5)]] }, undefined],
+		["stops short", { length: 5, changes: [[3, msg(4)]] }, undefined],
+	])("applyClineMessagesPatch %s", (_name, patch, expected) => {
+		const base = [msg(1), msg(2), msg(3)]
+		expect(applyClineMessagesPatch(base, { baseSeq: 1, ...patch })).toEqual(expected)
+		expect(base).toEqual([msg(1), msg(2), msg(3)])
 	})
 })
 

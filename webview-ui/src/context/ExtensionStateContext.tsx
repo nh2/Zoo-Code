@@ -13,6 +13,7 @@ import {
 	type CloudOrganizationMembership,
 	type ExtensionMessage,
 	type ClineMessage,
+	type ClineMessagesPatch,
 	type ExtensionState,
 	type MarketplaceInstalledMetadata,
 	type SkillMetadata,
@@ -192,6 +193,19 @@ function internMessages(messages: ClineMessage[], previousMessages: ClineMessage
 	}
 }
 
+/** Returns undefined when `base` is not the snapshot the patch was computed against. */
+export function applyClineMessagesPatch(base: ClineMessage[], patch: ClineMessagesPatch): ClineMessage[] | undefined {
+	const messages = base.slice(0, patch.length)
+	// Changes arrive in ascending index order, so appended entries extend the array without gaps.
+	for (const [index, message] of patch.changes) {
+		if (index > messages.length) {
+			return undefined
+		}
+		messages[index] = message
+	}
+	return messages.length === patch.length ? messages : undefined
+}
+
 export const mergeExtensionState = (prevState: ExtensionState, newState: Partial<ExtensionState>) => {
 	const { customModePrompts: prevCustomModePrompts, experiments: prevExperiments, ...prevRest } = prevState
 
@@ -336,6 +350,7 @@ export const ExtensionStateContextProvider: React.FC<{
 	const messagesRef = useRef(initialState?.clineMessages ?? [])
 	const currentTaskIdRef = useRef(initialState?.currentTaskId)
 	const clineMessagesSeqRef = useRef(initialState?.clineMessagesSeq)
+	const resyncRequestedRef = useRef(false)
 
 	const [state, setState] = useState<ExtensionState>(() => {
 		const mergedState = mergeExtensionState(createInitialExtensionState(), initialState ?? {})
@@ -411,7 +426,28 @@ export const ExtensionStateContextProvider: React.FC<{
 			const message: ExtensionMessage = event.data
 			switch (message.type) {
 				case "state": {
-					const newState = message.state ?? {}
+					let newState = message.state ?? {}
+
+					if (newState.clineMessagesPatch) {
+						const { clineMessagesPatch: patch, clineMessagesSeq, ...rest } = newState
+						const patched =
+							patch.baseSeq === clineMessagesSeqRef.current &&
+							newState.currentTaskId === currentTaskIdRef.current
+								? applyClineMessagesPatch(messagesRef.current, patch)
+								: undefined
+						if (patched) {
+							newState = { ...rest, clineMessages: patched, clineMessagesSeq }
+						} else {
+							// Apply the other fields; the resync brings the messages.
+							newState = rest
+							if (!resyncRequestedRef.current) {
+								resyncRequestedRef.current = true
+								vscode.postMessage({ type: "requestClineMessagesResync" })
+							}
+						}
+					} else if (newState.clineMessages !== undefined) {
+						resyncRequestedRef.current = false
+					}
 
 					const staleMessages = messagesAreStale(newState, clineMessagesSeqRef.current)
 					recordDiagnosticsStateSequence(
@@ -636,7 +672,7 @@ export const ExtensionStateContextProvider: React.FC<{
 	}, [handleMessage])
 
 	useEffect(() => {
-		vscode.postMessage({ type: "webviewDidLaunch" })
+		vscode.postMessage({ type: "webviewDidLaunch", acceptsClineMessagesPatch: true })
 	}, [])
 
 	// Apply the configurable chat font size as a CSS variable. When unset, the

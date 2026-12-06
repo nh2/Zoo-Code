@@ -275,6 +275,31 @@ describe("omitOriginalContentFromExtensionMessage", () => {
 		expect(JSON.parse(result.clineMessage!.text!).originalContentLength).toBe(bigOriginal.length)
 	})
 
+	it("applies to the changes of a state message's patch", () => {
+		const plain = toolAsk({ tool: "readFile", path: "b.ts" })
+		const message = {
+			type: "state",
+			state: {
+				mode: "code",
+				clineMessagesPatch: {
+					baseSeq: 1,
+					length: 9,
+					changes: [
+						[4, plain],
+						[8, toolAsk({ tool: "appliedDiff", path: "a.ts", originalContent: bigOriginal })],
+					],
+				},
+			},
+		} as ExtensionMessage
+
+		const patch = omitOriginalContentFromExtensionMessage(message).state!.clineMessagesPatch!
+
+		expect(patch).toMatchObject({ baseSeq: 1, length: 9 })
+		expect(patch.changes[0]).toEqual([4, plain])
+		expect(patch.changes[1][0]).toBe(8)
+		expect(JSON.parse(patch.changes[1][1].text!).originalContentLength).toBe(bigOriginal.length)
+	})
+
 	it("passes every other message through unchanged", () => {
 		const others = [
 			{ type: "action", action: "didBecomeVisible" },

@@ -500,6 +500,17 @@ export type ExtensionState = Pick<
 	 * (captured during async getStateToPostToWebview) from overwriting newer messages.
 	 */
 	clineMessagesSeq?: number
+	/**
+	 * Sent instead of `clineMessages` when the webview already holds the messages of
+	 * the state push with seq `baseSeq`: only the changed entries travel.
+	 */
+	clineMessagesPatch?: ClineMessagesPatch
+}
+
+export interface ClineMessagesPatch {
+	baseSeq: number
+	length: number
+	changes: Array<[index: number, message: ClineMessage]>
 }
 
 export interface Command {
@@ -583,6 +594,7 @@ export interface WebviewMessage {
 		| "getListApiConfiguration"
 		| "customInstructions"
 		| "webviewDidLaunch"
+		| "requestClineMessagesResync"
 		| "webviewHeartbeat"
 		| "webviewDidFocus"
 		| "newTask"
@@ -774,6 +786,8 @@ export interface WebviewMessage {
 	text?: string
 	taskId?: string
 	editedMessageContent?: string
+	/** On `webviewDidLaunch`: the sender applies `ExtensionState.clineMessagesPatch`. */
+	acceptsClineMessagesPatch?: boolean
 	tab?: "settings" | "history" | "mcp" | "modes" | "chat" | "marketplace" | "cloud"
 	disabled?: boolean
 	context?: string
