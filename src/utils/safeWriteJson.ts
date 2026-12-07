@@ -6,6 +6,14 @@ import { JsonStreamStringify } from "json-stream-stringify"
 import { getErrorCode } from "./errorCode"
 import { acquireFileLock } from "./fileLock"
 import { recoverInterruptedReplacement } from "./jsonFileRecovery"
+import {
+	applyPendingJournal,
+	forgetWrittenArray,
+	getWrittenEntries,
+	rememberFullWrite,
+	writeArrayWithOffsets,
+	writeChangedTail,
+} from "./journaledJsonArray"
 
 /**
  * Stages reported through the optional `trace` callback. They mark the
@@ -52,6 +60,16 @@ export interface SafeWriteJsonOptions {
 	 * to emit diagnostic trace lines; it never influences the write itself.
 	 */
 	trace?: SafeWriteJsonTrace
+
+	/**
+	 * For a JSON array that mostly changes at its end: when the file is still
+	 * what this process last wrote, rewrite it in place from the first changed
+	 * entry on, protected by a journal (see `journaledJsonArray.ts`), and merge
+	 * against the remembered entries instead of reading the file. Readers of
+	 * such a file must use `readJournaledText`. Ignored with `prettyPrint` or
+	 * `trailingNewline`, and for data that is not an array.
+	 */
+	tailRewrite?: boolean
 }
 
 function createTempFilePath(absoluteFilePath: string, kind: "new" | "bak"): string {
@@ -122,20 +140,36 @@ async function safeWriteJson(filePath: string, data: unknown, options?: SafeWrit
 			options?.trace?.({ stage: "recover", detail: recovery.restoredFrom ?? "cleaned-leftovers" })
 		}
 
+		const tailRewrite = options?.tailRewrite === true && !options.prettyPrint && !options.trailingNewline
+		if (tailRewrite) {
+			const journal = await applyPendingJournal(absoluteFilePath)
+			if (journal !== "none") {
+				options?.trace?.({ stage: "recover", detail: `journal-${journal}` })
+			}
+		}
+
 		// If a merge callback was provided, read the current file under the lock
 		// and let the caller merge before we write. Must be inside try/finally
 		// so a throwing merge still releases the lock.
 		if (options?.merge) {
-			let existing: unknown = null
-			try {
-				existing = JSON.parse(await fs.readFile(absoluteFilePath, "utf8"))
-			} catch (error: unknown) {
-				const code = getErrorCode(error)
-				if (!(error instanceof SyntaxError) && code !== "ENOENT") {
-					throw error
+			let existing: unknown = tailRewrite ? ((await getWrittenEntries(absoluteFilePath)) ?? null) : null
+			if (existing === null) {
+				try {
+					existing = JSON.parse(await fs.readFile(absoluteFilePath, "utf8"))
+				} catch (error: unknown) {
+					const code = getErrorCode(error)
+					if (!(error instanceof SyntaxError) && code !== "ENOENT") {
+						throw error
+					}
 				}
 			}
 			data = options.merge(existing, data)
+		}
+
+		const arrayData = tailRewrite && Array.isArray(data) ? (data as unknown[]) : undefined
+		if (arrayData && (await writeChangedTail(absoluteFilePath, arrayData))) {
+			options?.trace?.({ stage: "write-complete", detail: "tail" })
+			return
 		}
 
 		// Step 1: Write data to a new temporary file and flush it to storage,
@@ -143,7 +177,9 @@ async function safeWriteJson(filePath: string, data: unknown, options?: SafeWrit
 		options?.trace?.({ stage: "write-start" })
 		actualTempNewFilePath = createTempFilePath(absoluteFilePath, "new")
 
-		await _streamDataToFile(actualTempNewFilePath, data, options?.prettyPrint, options?.trailingNewline)
+		const layout = arrayData
+			? await writeArrayWithOffsets(actualTempNewFilePath, arrayData)
+			: await _streamDataToFile(actualTempNewFilePath, data, options?.prettyPrint, options?.trailingNewline)
 		await _flushFileToDisk(actualTempNewFilePath)
 
 		// Step 2: Commit the replacement with a single atomic rename. The
@@ -176,6 +212,9 @@ async function safeWriteJson(filePath: string, data: unknown, options?: SafeWrit
 		// Mark as "used" or "committed"
 		actualTempNewFilePath = null
 		options?.trace?.({ stage: "write-complete" })
+		if (arrayData && layout) {
+			await rememberFullWrite(absoluteFilePath, arrayData, layout)
+		}
 
 		// Step 3: If a backup was created, attempt to delete it.
 		if (actualTempBackupFilePath) {
@@ -194,6 +233,7 @@ async function safeWriteJson(filePath: string, data: unknown, options?: SafeWrit
 		}
 	} catch (originalError) {
 		console.error(`Operation failed for ${absoluteFilePath}: [Original Error Caught]`, originalError)
+		forgetWrittenArray(absoluteFilePath)
 
 		const newFileToCleanupWithinCatch = actualTempNewFilePath
 		const backupFileToRollbackOrCleanupWithinCatch = actualTempBackupFilePath

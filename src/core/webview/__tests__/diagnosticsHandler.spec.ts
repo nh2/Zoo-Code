@@ -29,6 +29,12 @@ vi.mock("../../../utils/fs", () => ({
 	fileExistsAtPath: vi.fn(),
 }))
 
+// The journal protocol has its own tests; here the read only has to reach the mocked readFile.
+vi.mock("../../task-persistence/readJournaledText", async () => {
+	const fsPromises = await import("fs/promises")
+	return { readJournaledText: (filePath: string) => fsPromises.readFile(filePath, "utf8") }
+})
+
 // Mock fs/promises
 vi.mock("fs/promises", () => {
 	const mockReadFile = vi.fn()

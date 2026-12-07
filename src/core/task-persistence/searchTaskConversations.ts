@@ -1,9 +1,9 @@
-import * as fs from "fs/promises"
 import * as path from "path"
 
 import type { TaskConversationMatch } from "@roo-code/types"
 
 import { GlobalFileNames } from "../../shared/globalFileNames"
+import { readJournaledText } from "./readJournaledText"
 
 const SNIPPET_CONTEXT_BEFORE = 60
 const SNIPPET_CONTEXT_AFTER = 140
@@ -78,7 +78,7 @@ async function searchTask(tasksDir: string, taskId: string, pattern: RegExp, pre
 
 	let raw: string
 	try {
-		raw = await fs.readFile(path.join(tasksDir, taskId, GlobalFileNames.uiMessages), "utf8")
+		raw = await readJournaledText(path.join(tasksDir, taskId, GlobalFileNames.uiMessages))
 	} catch {
 		return undefined
 	}

@@ -154,7 +154,7 @@ import {
 	LifecycleTransitionError,
 } from "../task-persistence"
 import { readTaskMessages } from "../task-persistence/taskMessages"
-import { readFileWithMissingRetry } from "../task-persistence/readFileWithMissingRetry"
+import { readJournaledText } from "../task-persistence/readJournaledText"
 import { TaskTitleService } from "../task-title/TaskTitleService"
 import { getNonce } from "./getNonce"
 import { getUri } from "./getUri"
@@ -2816,7 +2816,7 @@ export class ClineProvider
 		let apiConversationHistory: Anthropic.MessageParam[] = []
 
 		try {
-			apiConversationHistory = JSON.parse(await readFileWithMissingRetry(apiConversationHistoryFilePath))
+			apiConversationHistory = JSON.parse(await readJournaledText(apiConversationHistoryFilePath))
 		} catch (error) {
 			console.warn(
 				`[getTaskWithId] Could not read API conversation history for task ${id}, returning empty history: ${error instanceof Error ? error.message : String(error)}`,

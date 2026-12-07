@@ -7,7 +7,8 @@ import { safeWriteJson } from "../../utils/safeWriteJson"
 import { GlobalFileNames } from "../../shared/globalFileNames"
 import { getTaskDirectoryPath } from "../../utils/storage"
 import { ensureMessageIdentifiers, mergeApiMessageSnapshots } from "./mergeMessageSnapshots"
-import { getErrorCode, readFileWithMissingRetry } from "./readFileWithMissingRetry"
+import { getErrorCode } from "./readFileWithMissingRetry"
+import { readJournaledText } from "./readJournaledText"
 
 export type ApiMessage = Anthropic.MessageParam & {
 	messageId?: string
@@ -76,7 +77,7 @@ function parseApiMessages(fileContent: string, taskId: string, filePath: string)
 async function readApiMessagesFile(taskId: string, filePath: string): Promise<ApiMessage[] | undefined> {
 	let fileContent: string
 	try {
-		fileContent = await readFileWithMissingRetry(filePath)
+		fileContent = await readJournaledText(filePath)
 	} catch (error) {
 		if (getErrorCode(error) === "ENOENT") {
 			return undefined
@@ -147,17 +148,14 @@ export async function saveApiMessages({
 	const taskDir = await getTaskDirectoryPath(globalStoragePath, taskId)
 	const filePath = path.join(taskDir, GlobalFileNames.apiConversationHistory)
 	let savedMessages = messages
-	await safeWriteJson(
-		filePath,
-		messages,
-		merge
-			? {
-					merge: (existing, incoming) => {
-						savedMessages = mergeApiMessageSnapshots(existing, incoming) as ApiMessage[]
-						return savedMessages
-					},
-				}
-			: undefined,
-	)
+	await safeWriteJson(filePath, messages, {
+		tailRewrite: true,
+		...(merge && {
+			merge: (existing, incoming) => {
+				savedMessages = mergeApiMessageSnapshots(existing, incoming) as ApiMessage[]
+				return savedMessages
+			},
+		}),
+	})
 	return savedMessages
 }

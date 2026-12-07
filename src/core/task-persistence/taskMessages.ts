@@ -6,7 +6,8 @@ import { safeWriteJson, type SafeWriteJsonTraceStage } from "../../utils/safeWri
 import { GlobalFileNames } from "../../shared/globalFileNames"
 import { getTaskDirectoryPath } from "../../utils/storage"
 import { ensureMessageIdentifiers, mergeClineMessageSnapshots } from "./mergeMessageSnapshots"
-import { formatErrorDetail, getErrorCode, readFileWithMissingRetry } from "./readFileWithMissingRetry"
+import { formatErrorDetail, getErrorCode } from "./readFileWithMissingRetry"
+import { readJournaledText } from "./readJournaledText"
 import { tracePersistenceEvent, type PersistenceTraceStage } from "./persistenceTrace"
 
 const uiMessagesTraceStages: Record<SafeWriteJsonTraceStage, PersistenceTraceStage> = {
@@ -44,7 +45,7 @@ export async function readTaskMessages({
 
 	let fileContent: string
 	try {
-		fileContent = await readFileWithMissingRetry(filePath)
+		fileContent = await readJournaledText(filePath)
 	} catch (error) {
 		const kind = getErrorCode(error) === "ENOENT" ? "not_found" : "io_error"
 		throw new TaskMessagesReadError(
@@ -93,6 +94,7 @@ export async function saveTaskMessages({
 	const filePath = path.join(taskDir, GlobalFileNames.uiMessages)
 	let savedMessages = messages
 	await safeWriteJson(filePath, messages, {
+		tailRewrite: true,
 		...(merge && {
 			merge: (existing, incoming) => {
 				savedMessages = mergeClineMessageSnapshots(existing, incoming) as ClineMessage[]

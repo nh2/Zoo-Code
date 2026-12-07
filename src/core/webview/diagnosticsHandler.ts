@@ -5,6 +5,7 @@ import * as vscode from "vscode"
 
 import { getTaskDirectoryPath } from "../../utils/storage"
 import { fileExistsAtPath } from "../../utils/fs"
+import { readJournaledText } from "../task-persistence/readJournaledText"
 
 export interface ErrorDiagnosticsValues {
 	timestamp?: string
@@ -43,7 +44,7 @@ export async function generateErrorDiagnostics(params: GenerateDiagnosticsParams
 		let history: unknown = []
 
 		if (await fileExistsAtPath(apiHistoryPath)) {
-			const content = await fs.readFile(apiHistoryPath, "utf8")
+			const content = await readJournaledText(apiHistoryPath)
 			try {
 				history = JSON.parse(content)
 			} catch {

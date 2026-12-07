@@ -4,6 +4,7 @@ import * as path from "path"
 import type { HistoryItem } from "@roo-code/types"
 
 import { GlobalFileNames } from "../../shared/globalFileNames"
+import { readJournaledText } from "../../core/task-persistence/readJournaledText"
 import type { DiagnosticsFileInspection, DiagnosticsPersistenceReport } from "./types"
 
 const MAX_TASKS = 10
@@ -36,13 +37,16 @@ function getShape(value: unknown): DiagnosticsFileInspection["topLevelShape"] {
 	return "other"
 }
 
-async function inspectJson(filePath: string): Promise<{ inspection: DiagnosticsFileInspection; value?: unknown }> {
+async function inspectJson(
+	filePath: string,
+	read: (filePath: string) => Promise<string> = (p) => fs.readFile(p, "utf8"),
+): Promise<{ inspection: DiagnosticsFileInspection; value?: unknown }> {
 	try {
 		const stat = await withTimeout(fs.stat(filePath), FILE_TIMEOUT_MS)
 		if (stat.size > MAX_INSPECTION_BYTES) {
 			return { inspection: { exists: true, size: stat.size, parseStatus: "tooLargeToInspect" } }
 		}
-		const raw = await withTimeout(fs.readFile(filePath, "utf8"), FILE_TIMEOUT_MS)
+		const raw = await withTimeout(read(filePath), FILE_TIMEOUT_MS)
 		try {
 			const value: unknown = JSON.parse(raw)
 			return {
@@ -127,7 +131,7 @@ export async function collectPersistenceDiagnostics(options: {
 		const item = byId.get(id)
 		const taskPath = path.join(tasksPath, id)
 		const historyItemResult = await inspectJson(path.join(taskPath, GlobalFileNames.historyItem))
-		const uiMessagesResult = await inspectJson(path.join(taskPath, GlobalFileNames.uiMessages))
+		const uiMessagesResult = await inspectJson(path.join(taskPath, GlobalFileNames.uiMessages), readJournaledText)
 		const messages = Array.isArray(uiMessagesResult.value) ? uiMessagesResult.value : undefined
 		const timestamps = (messages ?? [])
 			.map((message) =>
