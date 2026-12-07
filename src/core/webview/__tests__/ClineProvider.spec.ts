@@ -3569,6 +3569,36 @@ describe("ClineProvider", () => {
 		expect(lastState().clineMessagesPatch).toBeUndefined()
 	})
 
+	test.each([
+		[true, "ssh-remote", true],
+		[true, undefined, false],
+		[false, "ssh-remote", false],
+		[false, undefined, false],
+	])(
+		"postMessageToWebview compresses large messages if the webview accepts it (%s) and the host is remote (%s)",
+		async (accepts, remoteName, compressed) => {
+			Object.assign(vscode.env, { remoteName })
+			onTestFinished(() => {
+				Object.assign(vscode.env, { remoteName: undefined })
+			})
+			await provider.resolveWebviewView(mockWebviewView)
+			const messageHandler = vi.mocked(mockWebviewView.webview.onDidReceiveMessage).mock.calls[0][0] as (
+				message: unknown,
+			) => Promise<void>
+			await messageHandler({ type: "webviewDidLaunch", acceptsCompressedClineMessages: accepts })
+			const clineMessages: ClineMessage[] = [{ ts: 1, type: "say", say: "text", text: "x".repeat(2_000_000) }]
+
+			await provider.postMessageToWebview({ type: "state", state: { clineMessages } })
+
+			const posted = (mockPostMessage.mock.calls as [ExtensionMessage][])
+				.map(([m]) => m)
+				.filter((m) => m.type === "state")
+				.at(-1)!.state!
+			expect(posted.clineMessagesGzip !== undefined).toBe(compressed)
+			expect(posted.clineMessages === undefined).toBe(compressed)
+		},
+	)
+
 	describe("theme fixture probes", () => {
 		const fixture = {
 			themeId: "Default Dark Modern",

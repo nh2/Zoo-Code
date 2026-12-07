@@ -614,6 +614,7 @@ export const webviewMessageHandler = async (
 			await updateGlobalState("customModes", customModes)
 
 			provider.resetClineMessagesSync(message.acceptsClineMessagesPatch === true)
+			provider.setWebviewAcceptsCompressedClineMessages(message.acceptsCompressedClineMessages === true)
 			await provider.postStateToWebview()
 			void provider.workspaceTracker
 				?.initializeFilePaths()

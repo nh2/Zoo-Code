@@ -38,6 +38,7 @@ import { experimentDefault } from "@roo/experiments"
 import { vscode } from "@src/utils/vscode"
 import { convertTextMateToHljs } from "@src/utils/textMateToHljs"
 import { StringCache } from "@src/utils/stringCache"
+import { decompressClineMessages } from "@src/utils/decompressClineMessages"
 import {
 	recordDiagnosticsHydration,
 	recordDiagnosticsExtensionState,
@@ -351,6 +352,8 @@ export const ExtensionStateContextProvider: React.FC<{
 	const currentTaskIdRef = useRef(initialState?.currentTaskId)
 	const clineMessagesSeqRef = useRef(initialState?.clineMessagesSeq)
 	const resyncRequestedRef = useRef(false)
+	// Set while compressed messages are decompressed; messages arriving meanwhile wait here, in order.
+	const queuedDuringDecompressionRef = useRef<ExtensionMessage[] | undefined>(undefined)
 
 	const [state, setState] = useState<ExtensionState>(() => {
 		const mergedState = mergeExtensionState(createInitialExtensionState(), initialState ?? {})
@@ -421,9 +424,8 @@ export const ExtensionStateContextProvider: React.FC<{
 		}))
 	}, [])
 
-	const handleMessage = useCallback(
-		(event: MessageEvent) => {
-			const message: ExtensionMessage = event.data
+	const processMessage = useCallback(
+		(message: ExtensionMessage) => {
 			switch (message.type) {
 				case "state": {
 					let newState = message.state ?? {}
@@ -664,6 +666,44 @@ export const ExtensionStateContextProvider: React.FC<{
 		[historyCache, messageCache, setListApiConfigMeta],
 	)
 
+	const handleMessage = useCallback(
+		(event: MessageEvent) => {
+			const run = (message: ExtensionMessage) => {
+				const queue = queuedDuringDecompressionRef.current
+				if (queue) {
+					queue.push(message)
+					return
+				}
+				const gzip = message.type === "state" ? message.state?.clineMessagesGzip : undefined
+				if (!gzip) {
+					processMessage(message)
+					return
+				}
+				queuedDuringDecompressionRef.current = []
+				const { clineMessagesGzip: _gzip, ...state } = message.state!
+				decompressClineMessages(gzip)
+					.then(
+						(clineMessages) => processMessage({ ...message, state: { ...state, clineMessages } }),
+						(error: unknown) => {
+							console.error("[ExtensionStateContext] Failed to decompress chat messages:", error)
+							const { clineMessagesSeq: _seq, ...rest } = state
+							processMessage({ ...message, state: rest })
+						},
+					)
+					.finally(() => {
+						const queued = queuedDuringDecompressionRef.current ?? []
+						queuedDuringDecompressionRef.current = undefined
+						queued.forEach(run)
+					})
+					.catch((error: unknown) =>
+						console.error("[ExtensionStateContext] Failed to apply a message:", error),
+					)
+			}
+			run(event.data)
+		},
+		[processMessage],
+	)
+
 	useEffect(() => {
 		window.addEventListener("message", handleMessage)
 		return () => {
@@ -672,7 +712,11 @@ export const ExtensionStateContextProvider: React.FC<{
 	}, [handleMessage])
 
 	useEffect(() => {
-		vscode.postMessage({ type: "webviewDidLaunch", acceptsClineMessagesPatch: true })
+		vscode.postMessage({
+			type: "webviewDidLaunch",
+			acceptsClineMessagesPatch: true,
+			acceptsCompressedClineMessages: true,
+		})
 	}, [])
 
 	// Apply the configurable chat font size as a CSS variable. When unset, the

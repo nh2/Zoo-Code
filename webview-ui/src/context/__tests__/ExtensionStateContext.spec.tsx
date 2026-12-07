@@ -1,5 +1,5 @@
 import { providerIdentifiers } from "@roo-code/types"
-import { render, screen, act } from "@/utils/test-utils"
+import { render, screen, act, waitFor } from "@/utils/test-utils"
 import React from "react"
 
 import {
@@ -1019,6 +1019,74 @@ describe("clineMessagesPatch", () => {
 		const base = [msg(1), msg(2), msg(3)]
 		expect(applyClineMessagesPatch(base, { baseSeq: 1, ...patch })).toEqual(expected)
 		expect(base).toEqual([msg(1), msg(2), msg(3)])
+	})
+})
+
+describe("clineMessagesGzip", () => {
+	const msg = (ts: number, text = `m${ts}`) => ({ ts, type: "say", say: "text", text }) as ClineMessage
+
+	const gzip = async (value: unknown) =>
+		new Uint8Array(
+			await new Response(
+				new Response(JSON.stringify(value)).body!.pipeThrough(new CompressionStream("gzip")),
+			).arrayBuffer(),
+		)
+
+	const dispatch = (message: ExtensionMessage) => window.dispatchEvent(new MessageEvent("message", { data: message }))
+
+	const renderEmpty = () =>
+		render(
+			<ExtensionStateContextProvider initialState={{ currentTaskId: "task-a", clineMessagesSeq: 1 }}>
+				<TestComponent />
+			</ExtensionStateContextProvider>,
+		)
+
+	afterEach(() => {
+		vi.restoreAllMocks()
+	})
+
+	it("applies messages that arrive during decompression after the decompressed ones, in order", async () => {
+		renderEmpty()
+		const clineMessagesGzip = await gzip([msg(1), msg(2)])
+
+		act(() => {
+			dispatch({ type: "state", state: { currentTaskId: "task-a", clineMessagesSeq: 2, clineMessagesGzip } })
+			dispatch({
+				type: "state",
+				state: {
+					currentTaskId: "task-a",
+					clineMessagesSeq: 3,
+					clineMessagesPatch: { baseSeq: 2, length: 3, changes: [[2, msg(3)]] },
+				},
+			})
+			dispatch({ type: "messageUpdated", clineMessage: msg(3, "updated") })
+		})
+		expectMessages([])
+
+		await waitFor(() => expectMessages([msg(1), msg(2), msg(3, "updated")]))
+	})
+
+	it("applies the other fields and keeps the messages when decompression fails", async () => {
+		const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined)
+		renderEmpty()
+
+		act(() => {
+			dispatch({
+				type: "state",
+				state: { currentTaskId: "task-a", clineMessagesSeq: 2, clineMessagesGzip: new Uint8Array([1, 2, 3]) },
+			})
+		})
+
+		await waitFor(() => expect(consoleError).toHaveBeenCalled())
+		expectMessages([])
+		// The seq was not consumed, so a full push with the same seq still applies.
+		act(() => {
+			dispatch({
+				type: "state",
+				state: { currentTaskId: "task-a", clineMessagesSeq: 2, clineMessages: [msg(1)] },
+			})
+		})
+		expectMessages([msg(1)])
 	})
 })
 

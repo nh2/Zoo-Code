@@ -505,6 +505,8 @@ export type ExtensionState = Pick<
 	 * the state push with seq `baseSeq`: only the changed entries travel.
 	 */
 	clineMessagesPatch?: ClineMessagesPatch
+	/** Sent instead of a large `clineMessages`: their JSON, gzipped. */
+	clineMessagesGzip?: Uint8Array<ArrayBuffer>
 }
 
 export interface ClineMessagesPatch {
@@ -788,6 +790,8 @@ export interface WebviewMessage {
 	editedMessageContent?: string
 	/** On `webviewDidLaunch`: the sender applies `ExtensionState.clineMessagesPatch`. */
 	acceptsClineMessagesPatch?: boolean
+	/** On `webviewDidLaunch`: the sender decompresses `ExtensionState.clineMessagesGzip`. */
+	acceptsCompressedClineMessages?: boolean
 	tab?: "settings" | "history" | "mcp" | "modes" | "chat" | "marketplace" | "cloud"
 	disabled?: boolean
 	context?: string
