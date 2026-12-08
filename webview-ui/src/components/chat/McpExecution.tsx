@@ -22,6 +22,8 @@ import McpToolRow from "../mcp/McpToolRow"
 import { McpArgumentsView } from "../mcp/McpArgumentsView"
 
 import { AbortButtonWithReason, CancelTooLateNotice } from "./CancelWithReason"
+import { BackgroundBadge, BackgroundButton } from "./BackgroundButton"
+import { useBackgroundJob } from "./hooks/useTaskActivity"
 import { Markdown } from "./Markdown"
 
 type CachedMcpExecution = { status: McpExecutionStatus; response: string }
@@ -83,6 +85,7 @@ export const McpExecution = ({
 	alwaysAllowMcp = false,
 }: McpExecutionProps) => {
 	const { t } = useAppTranslation()
+	const inBackground = useBackgroundJob(executionId) !== undefined
 
 	const [status, setStatus] = useState<McpExecutionStatus | null>(
 		() => executionCache.get(executionId)?.status ?? null,
@@ -207,6 +210,12 @@ export const McpExecution = ({
 								{status.status === "error" && "error" in status && status.error && (
 									<div className="whitespace-nowrap">({status.error})</div>
 								)}
+								{status.status === "started" &&
+									(inBackground ? (
+										<BackgroundBadge />
+									) : (
+										<BackgroundButton executionId={executionId} />
+									))}
 								{status.status === "started" && (
 									<AbortButtonWithReason
 										executionId={executionId}

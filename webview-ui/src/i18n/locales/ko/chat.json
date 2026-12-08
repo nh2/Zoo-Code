@@ -538,5 +538,40 @@
 	},
 	"diffView": {
 		"hiddenLines_other": "숨겨진 줄 {{count}}개"
+	},
+	"taskActivity": {
+		"phase": {
+			"preparing": "요청 준비 중",
+			"waiting": "모델 대기 중",
+			"thinking": "생각 중",
+			"writing": "작성 중",
+			"toolCall": "도구 호출 작성 중",
+			"toolCallNamed": "{{tool}} 작성 중"
+		},
+		"tokens": "{{tokens}} tokens",
+		"stop": "중지",
+		"stopTooltip": "이 응답을 중지합니다. 아직 시작하지 않은 도구 호출은 실행되지 않습니다. 백그라운드 작업은 계속되며, Zoo는 작업 하나가 끝나거나 메시지를 보낼 때까지 기다립니다.",
+		"waitingForJobOrMessage": "백그라운드 작업이 끝나거나 메시지를 보낼 때까지 대기 중",
+		"waitingForMessage": "메시지 대기 중",
+		"backgroundJobs": "백그라운드 실행 중: {{count}}",
+		"showDetails": "세부 정보 표시",
+		"hideDetails": "세부 정보 숨기기",
+		"showInChat": "채팅에서 보기",
+		"workingDirectory": "작업 디렉터리: {{cwd}}",
+		"background": "백그라운드",
+		"backgroundTooltip": "백그라운드로 이동합니다. 끝나면 모델이 결과를 받습니다. 그때까지 Zoo는 백그라운드 작업이 끝나거나 메시지를 보낼 때까지 기다립니다.",
+		"inBackground": "백그라운드",
+		"result": {
+			"command": "백그라운드 명령 완료",
+			"mcp": "백그라운드 MCP 호출 완료",
+			"cancelled": "백그라운드 작업 취소됨",
+			"reason": "이유: {{reason}}",
+			"stopped": "Zoo가 백그라운드 작업을 중지함"
+		}
+	},
+	"backgroundJobTool": {
+		"output": "백그라운드 작업 {{id}}의 새 출력 읽기",
+		"wait": "백그라운드 작업 {{id}} 기다리기",
+		"stop": "백그라운드 작업 {{id}} 중지"
 	}
 }

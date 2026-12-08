@@ -182,6 +182,15 @@ vi.mock("../Announcement", () => ({
 }))
 
 // Mock QueuedMessages component
+vi.mock("../TaskActivityBar", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../TaskActivityBar")>()),
+	TaskActivityBar: () => <div data-testid="task-activity-bar" />,
+}))
+
+vi.mock("../FileChangesPanel", () => ({
+	default: ({ className }: { className?: string }) => <div data-testid="file-changes-panel" className={className} />,
+}))
+
 vi.mock("../QueuedMessages", () => ({
 	QueuedMessages: function MockQueuedMessages({
 		queue = [],
@@ -431,6 +440,31 @@ const defaultProps: ChatViewProps = {
 const renderChatView = (props: Partial<ChatViewProps> = {}) => {
 	return renderWithExtensionState(<ChatView {...defaultProps} {...props} />)
 }
+
+describe("ChatView - layout below the messages", () => {
+	it("puts the activity bar above the file changes, and the buttons right above the text box", async () => {
+		renderChatView()
+		mockPostMessage({
+			clineMessages: [
+				{ type: "say", say: "task", ts: 1, text: "Run ls" },
+				{ type: "ask", ask: "command", ts: 2, text: "ls" },
+			],
+		})
+
+		const button = await screen.findByText("chat:runCommand.title")
+		const order = [
+			screen.getByTestId("task-activity-bar"),
+			screen.getByTestId("file-changes-panel"),
+			button,
+			screen.getByTestId("chat-textarea"),
+		]
+		for (let i = 1; i < order.length; i++) {
+			expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+		}
+		// Keeps the panel's hover background off the chat input when no buttons are between them.
+		expect(screen.getByTestId("file-changes-panel")).toHaveClass("mb-1")
+	})
+})
 
 describe("ChatView - Tool Batching Tests", () => {
 	beforeEach(() => vi.clearAllMocks())

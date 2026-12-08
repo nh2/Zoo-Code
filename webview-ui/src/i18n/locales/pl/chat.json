@@ -566,5 +566,40 @@
 		"hiddenLines_few": "{{count}} ukryte wiersze",
 		"hiddenLines_many": "{{count}} ukrytych wierszy",
 		"hiddenLines_other": "{{count}} ukrytego wiersza"
+	},
+	"taskActivity": {
+		"phase": {
+			"preparing": "Przygotowywanie żądania",
+			"waiting": "Czekanie na model",
+			"thinking": "Myśli",
+			"writing": "Pisze",
+			"toolCall": "Pisze wywołanie narzędzia",
+			"toolCallNamed": "Pisze {{tool}}"
+		},
+		"tokens": "Tokeny: {{tokens}}",
+		"stop": "Zatrzymaj",
+		"stopTooltip": "Zatrzymaj tę odpowiedź. Wywołania narzędzi, które się nie zaczęły, nie zostaną uruchomione. Zadania w tle działają dalej, a Zoo czeka, aż któreś się skończy albo wyślesz wiadomość.",
+		"waitingForJobOrMessage": "Czekanie na zakończenie zadania w tle albo twoją wiadomość",
+		"waitingForMessage": "Czekanie na twoją wiadomość",
+		"backgroundJobs": "Działa w tle: {{count}}",
+		"showDetails": "Pokaż szczegóły",
+		"hideDetails": "Ukryj szczegóły",
+		"showInChat": "Pokaż na czacie",
+		"workingDirectory": "Katalog roboczy: {{cwd}}",
+		"background": "W tle",
+		"backgroundTooltip": "Przenieś do tła. Model dostanie wynik po zakończeniu. Do tego czasu Zoo czeka na zakończenie zadania w tle albo twoją wiadomość.",
+		"inBackground": "W tle",
+		"result": {
+			"command": "Polecenie w tle zakończone",
+			"mcp": "Wywołanie MCP w tle zakończone",
+			"cancelled": "Zadanie w tle anulowane",
+			"reason": "Powód: {{reason}}",
+			"stopped": "Zoo zatrzymał zadanie w tle"
+		}
+	},
+	"backgroundJobTool": {
+		"output": "Odczytaj nowe wyjście zadania w tle {{id}}",
+		"wait": "Czekaj na zadanie w tle {{id}}",
+		"stop": "Zatrzymaj zadanie w tle {{id}}"
 	}
 }

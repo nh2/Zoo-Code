@@ -40,28 +40,54 @@ describe("NativeToolCallParser", () => {
 			})
 		})
 
-		describe("execute_command allow_repeat", () => {
+		describe.each(["allow_repeat", "background"])("execute_command %s", (param) => {
 			it.each([
 				[true, true],
 				[false, false],
 				["true", true],
 				[null, undefined],
-			])("parses allow_repeat %j as %j", (raw, expected) => {
+			])(`parses ${param} %j as %j`, (raw, expected) => {
 				const result = NativeToolCallParser.parseToolCall({
-					id: "toolu_allow_repeat",
+					id: `toolu_${param}`,
 					name: "execute_command",
 					arguments: JSON.stringify({
 						command: "systemctl status nginx",
 						cwd: null,
 						timeout: null,
-						allow_repeat: raw,
+						[param]: raw,
 					}),
 				})
 
 				expect(result?.type === "tool_use" ? result.nativeArgs : undefined).toMatchObject({
 					command: "systemctl status nginx",
-					allow_repeat: expected,
+					[param]: expected,
 				})
+			})
+		})
+
+		describe("background_job tool", () => {
+			it("parses the job ID, the action and the timeout", () => {
+				const result = NativeToolCallParser.parseToolCall({
+					id: "toolu_bg",
+					name: "background_job",
+					arguments: JSON.stringify({ job_id: "bg-1", action: "wait", timeout: 600 }),
+				})
+
+				expect(result?.type === "tool_use" ? result.nativeArgs : undefined).toEqual({
+					job_id: "bg-1",
+					action: "wait",
+					timeout: 600,
+				})
+			})
+
+			it("rejects a call without an action", () => {
+				const result = NativeToolCallParser.parseToolCall({
+					id: "toolu_bg",
+					name: "background_job",
+					arguments: JSON.stringify({ job_id: "bg-1" }),
+				})
+
+				expect(result).toBeNull()
 			})
 		})
 

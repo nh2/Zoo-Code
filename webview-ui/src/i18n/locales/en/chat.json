@@ -537,5 +537,40 @@
 	"diffView": {
 		"hiddenLines_one": "{{count}} hidden line",
 		"hiddenLines_other": "{{count}} hidden lines"
+	},
+	"taskActivity": {
+		"phase": {
+			"preparing": "Preparing the request",
+			"waiting": "Waiting for the model",
+			"thinking": "Thinking",
+			"writing": "Writing",
+			"toolCall": "Writing a tool call",
+			"toolCallNamed": "Writing {{tool}}"
+		},
+		"tokens": "{{tokens}} tokens",
+		"stop": "Stop",
+		"stopTooltip": "Stop this response. Tool calls that did not start do not run. Background jobs continue, and Zoo waits until one finishes or you send a message.",
+		"waitingForJobOrMessage": "Waiting until a background job finishes or you send a message",
+		"waitingForMessage": "Waiting for your message",
+		"backgroundJobs": "Running in the background: {{count}}",
+		"showDetails": "Show details",
+		"hideDetails": "Hide details",
+		"showInChat": "Show in chat",
+		"workingDirectory": "Working directory: {{cwd}}",
+		"background": "Background",
+		"backgroundTooltip": "Move to the background. The model gets the result when it finishes. Until then, Zoo waits until a background job finishes or you send a message.",
+		"inBackground": "In background",
+		"result": {
+			"command": "Background command finished",
+			"mcp": "Background MCP call finished",
+			"cancelled": "Background job cancelled",
+			"reason": "Reason: {{reason}}",
+			"stopped": "Background job stopped by Zoo"
+		}
+	},
+	"backgroundJobTool": {
+		"output": "Read the new output of background job {{id}}",
+		"wait": "Wait for background job {{id}}",
+		"stop": "Stop background job {{id}}"
 	}
 }

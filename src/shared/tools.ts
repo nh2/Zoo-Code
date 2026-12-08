@@ -61,6 +61,12 @@ export type HandleError = (action: string, error: Error) => Promise<void>
 
 export type PushToolResult = (content: ToolResponse) => void
 
+export const BACKGROUND_JOB_ACTIONS = ["output", "wait", "stop"] as const
+export type BackgroundJobAction = (typeof BACKGROUND_JOB_ACTIONS)[number]
+
+/** Added to every MCP tool schema that does not declare it; Zoo removes it before calling the server. */
+export const MCP_RUN_IN_BACKGROUND_ARGUMENT = "zoo_run_in_background"
+
 export interface TextContent {
 	type: "text"
 	content: string
@@ -115,6 +121,8 @@ export const toolParamNames = [
 	"expected_replacements", // edit_file parameter for multiple occurrences
 	"timeout", // execute_command parameter
 	"allow_repeat", // execute_command parameter
+	"background", // execute_command parameter
+	"job_id", // background_job parameter
 	"artifact_id", // read_command_output parameter
 	"search", // read_command_output parameter for grep-like search
 	"offset", // read_command_output and read_file parameter
@@ -142,7 +150,14 @@ export type NativeToolArgs = {
 	read_file: import("@roo-code/types").ReadFileToolParams
 	read_command_output: { artifact_id: string; search?: string; offset?: number; limit?: number }
 	attempt_completion: { result: string }
-	execute_command: { command: string; cwd?: string; timeout?: number | null; allow_repeat?: boolean }
+	execute_command: {
+		command: string
+		cwd?: string
+		timeout?: number | null
+		allow_repeat?: boolean
+		background?: boolean
+	}
+	background_job: { job_id: string; action: BackgroundJobAction; timeout?: number | null }
 	apply_diff: { path: string; diff: string }
 	edit: { file_path: string; old_string: string; new_string: string; replace_all?: boolean }
 	search_and_replace: { file_path: string; old_string: string; new_string: string; replace_all?: boolean }
@@ -232,10 +247,10 @@ export const TOOL_GROUPS: Record<ToolGroup, ToolGroupConfig> = {
 		customTools: ["edit", "search_replace", "edit_file", "apply_patch"],
 	},
 	command: {
-		tools: ["execute_command", "read_command_output"],
+		tools: ["execute_command", "read_command_output", "background_job"],
 	},
 	mcp: {
-		tools: ["use_mcp_tool", "access_mcp_resource"],
+		tools: ["use_mcp_tool", "access_mcp_resource", "background_job"],
 	},
 	modes: {
 		tools: ["switch_mode", "new_task"],

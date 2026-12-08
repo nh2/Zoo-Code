@@ -59,6 +59,8 @@ import {
 	providerIdentifiers,
 	type MentionSegment,
 	type TaskAllowedCommand,
+	type TaskActivity,
+	type BackgroundJobResultMessage,
 } from "@roo-code/types"
 import { TelemetryService } from "@roo-code/telemetry"
 
@@ -103,6 +105,8 @@ import { logger } from "../../utils/logging"
 // prompts
 import { formatResponse } from "../prompts/responses"
 import { TaskCommandAllowlist } from "./TaskCommandAllowlist"
+import { BackgroundJobs, type BackgroundJobCompletion, type BackgroundJobWaitResult } from "./BackgroundJobs"
+import { RequestActivityTracker, backgroundCompletionBlocks } from "./requestActivity"
 import { SYSTEM_PROMPT } from "../prompts/system"
 import type { InstructionFailureCollector } from "../prompts/sections/custom-instructions"
 import { partitionDisabledToolsForProtocol } from "../prompts/tools/effective-tool-policy"
@@ -477,6 +481,23 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 	 * Each returns whether the cancellation took effect, i.e. the execution had not finished yet.
 	 */
 	readonly reasonCancellableExecutions = new Map<string, (reason: string) => boolean>()
+
+	/** Running tool executions the user can move to the background, by `executionId`; each returns whether it moved. */
+	readonly backgroundableExecutions = new Map<string, () => boolean>()
+	readonly backgroundJobs = new BackgroundJobs()
+	/**
+	 * Set when the harness should wait before its next request until a background job
+	 * finishes or the user writes: the job completion count at the time of the request.
+	 */
+	private backgroundWaitBaseline: number | undefined
+	private isWaitingForBackground = false
+	private requestActivity: RequestActivityTracker | undefined
+	/** Aborted when the user stops the current LLM response (unlike `abort`, the task keeps running). */
+	private responseInterrupt: AbortController | undefined
+	/** True after the user stopped the response of the current turn. */
+	responseInterrupted = false
+	private activityPostTimer: NodeJS.Timeout | undefined
+	private lastActivityPostAt = 0
 
 	// Editing
 	diffViewProvider: DiffViewProvider
@@ -944,6 +965,14 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 
 		this.messageQueueService.on("stateChanged", this.messageQueueStateChangedHandler)
 		this.messageQueueService.on("drained", (queued) => this.submitQueuedMessage(queued))
+
+		this.backgroundJobs.on("changed", () => this.postTaskActivity(true))
+		this.backgroundJobs.on("completed", () => {
+			// Wakes the wait in `waitForBackgroundJobOrUser`; a user answer already given takes precedence.
+			if (this.isWaitingForBackground && this.askResponse === undefined) {
+				this.handleWebviewAskResponse("yesButtonClicked")
+			}
+		})
 
 		// Set up diff strategy
 		this.diffStrategy = new MultiSearchReplaceDiffStrategy(diffFuzzyThreshold)
@@ -2877,7 +2906,179 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 
 	/** Returns false when the execution already finished, in which case nothing was cancelled. */
 	cancelExecutionWithReason(executionId: string, reason: string): boolean {
-		return this.reasonCancellableExecutions.get(executionId)?.(reason) ?? false
+		const foreground = this.reasonCancellableExecutions.get(executionId)
+		return foreground ? foreground(reason) : this.backgroundJobs.cancelByExecutionId(executionId, reason)
+	}
+
+	/** Moves a running command or MCP call to the background; the harness then waits before its next request. */
+	backgroundExecution(executionId: string): boolean {
+		const moved = this.backgroundableExecutions.get(executionId)?.() ?? false
+		if (moved) {
+			this.requestBackgroundWait()
+		}
+		return moved
+	}
+
+	cancelBackgroundJob(id: string): boolean {
+		return this.backgroundJobs.cancel(id)
+	}
+
+	/**
+	 * Waits for one background job, for the background_job tool:
+	 * ends early when the user sends or queues a message, or stops the response.
+	 */
+	async waitForBackgroundJob(id: string, timeoutMs: number): Promise<BackgroundJobWaitResult | "message"> {
+		if (!this.messageQueueService.isEmpty()) {
+			return "message"
+		}
+		const stop = new AbortController()
+		let byMessage = false
+		const onQueueChanged = () => {
+			if (!this.messageQueueService.isEmpty()) {
+				byMessage = true
+				stop.abort()
+			}
+		}
+		const interrupt = this.responseInterrupt?.signal
+		const onInterrupt = () => stop.abort()
+		this.messageQueueService.on("stateChanged", onQueueChanged)
+		interrupt?.addEventListener("abort", onInterrupt, { once: true })
+		this.isWaitingForBackground = true
+		this.postTaskActivity(true)
+		try {
+			const result = await this.backgroundJobs.waitFor(id, timeoutMs, stop.signal)
+			return result === "aborted" && byMessage ? "message" : result
+		} finally {
+			this.messageQueueService.off("stateChanged", onQueueChanged)
+			interrupt?.removeEventListener("abort", onInterrupt)
+			this.isWaitingForBackground = false
+			this.postTaskActivity(true)
+		}
+	}
+
+	private requestBackgroundWait(): void {
+		this.backgroundWaitBaseline ??= this.backgroundJobs.completionCount
+	}
+
+	/**
+	 * Stops the LLM response in progress without ending the task:
+	 * tool calls not started yet are not run, and the harness waits for a
+	 * background job to finish or for a user message.
+	 */
+	interruptResponse(): boolean {
+		if (!this.requestActivity || !this.responseInterrupt || this.responseInterrupt.signal.aborted) {
+			return false
+		}
+		this.requestBackgroundWait()
+		this.responseInterrupt.abort()
+		this.cancelCurrentRequest()
+		return true
+	}
+
+	getTaskActivity(): TaskActivity {
+		return {
+			taskId: this.taskId,
+			...(this.requestActivity ? { request: this.requestActivity.snapshot() } : {}),
+			backgroundJobs: this.backgroundJobs.list(),
+			waitingForBackground: this.isWaitingForBackground,
+		}
+	}
+
+	/** Sends the activity to the webview, at once or throttled (for token count updates). */
+	postTaskActivity(immediate = false): void {
+		const send = () => {
+			this.lastActivityPostAt = Date.now()
+			const provider = this.providerRef.deref()
+			// Display only: a failed post must not disturb the task.
+			try {
+				const posted = provider?.postMessageToWebview({
+					type: "taskActivity",
+					taskActivity: this.getTaskActivity(),
+				})
+				void Promise.resolve(posted).catch(() => {})
+			} catch {
+				// Ignored, see above.
+			}
+		}
+		if (immediate) {
+			clearTimeout(this.activityPostTimer)
+			this.activityPostTimer = undefined
+			send()
+			return
+		}
+		if (this.activityPostTimer) {
+			return
+		}
+		const throttleMs = 250
+		this.activityPostTimer = setTimeout(
+			() => {
+				this.activityPostTimer = undefined
+				send()
+			},
+			Math.max(0, throttleMs - (Date.now() - this.lastActivityPostAt)),
+		)
+	}
+
+	private endRequestActivity(): void {
+		if (this.requestActivity) {
+			this.requestActivity = undefined
+			this.postTaskActivity(true)
+		}
+	}
+
+	async sayBackgroundJobResults(completions: BackgroundJobCompletion[]): Promise<void> {
+		for (const { job, text, images, cancelled, cancelReason, stoppedByModel } of completions) {
+			const message: BackgroundJobResultMessage = {
+				id: job.id,
+				kind: job.kind,
+				title: job.title,
+				executionId: job.executionId,
+				output: text,
+				...(cancelled ? { cancelled } : {}),
+				...(cancelReason ? { cancelReason } : {}),
+				...(stoppedByModel ? { stoppedByModel } : {}),
+			}
+			await this.say("background_job_result", JSON.stringify(message), images, undefined, undefined, undefined, {
+				isNonInteractive: true,
+			})
+		}
+	}
+
+	/**
+	 * The wait the user asked for by backgrounding a call or stopping a response:
+	 * returns when a background job finishes (unless one finished since the request already)
+	 * or the user writes. Returns the user content to send.
+	 */
+	private async waitForBackgroundJobOrUser(): Promise<Array<Anthropic.TextBlockParam | Anthropic.ImageBlockParam>> {
+		const baseline = this.backgroundWaitBaseline ?? this.backgroundJobs.completionCount
+		this.backgroundWaitBaseline = undefined
+		const content: Array<Anthropic.TextBlockParam | Anthropic.ImageBlockParam> = []
+
+		if (this.backgroundJobs.completionCount === baseline) {
+			this.isWaitingForBackground = true
+			this.postTaskActivity(true)
+			try {
+				const { response, text, images } = await this.ask("resume_task")
+				if ((response === "messageResponse" || response === "yesButtonClicked") && (text || images?.length)) {
+					await this.say("user_feedback", text ?? "", images)
+					content.push(
+						{ type: "text", text: `<user_message>\n${text ?? ""}\n</user_message>` },
+						...formatResponse.imageBlocks(images),
+					)
+				}
+			} catch (error) {
+				if (!(error instanceof AskIgnoredError)) {
+					throw error
+				}
+			} finally {
+				this.isWaitingForBackground = false
+				this.postTaskActivity(true)
+			}
+		}
+
+		const completions = this.backgroundJobs.takeUndelivered()
+		await this.sayBackgroundJobResults(completions)
+		return [...backgroundCompletionBlocks(completions), ...content]
 	}
 
 	private async getFilesReadByRooSafely(context: string): Promise<string[] | undefined> {
@@ -4002,6 +4203,11 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 		}
 		this.mcpExecutionAbortControllers.clear()
 		this.reasonCancellableExecutions.clear()
+		this.backgroundableExecutions.clear()
+		this.backgroundJobs.dispose()
+		this.requestActivity = undefined
+		this.isWaitingForBackground = false
+		this.postTaskActivity(true)
 
 		// Dispose message queue and remove event listeners.
 		try {
@@ -4329,6 +4535,11 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 					apiProtocol,
 				}),
 			)
+			const responseInterrupt = new AbortController()
+			this.responseInterrupt = responseInterrupt
+			this.responseInterrupted = false
+			this.requestActivity = new RequestActivityTracker()
+			this.postTaskActivity(true)
 
 			// Mention expansion can take time. The request row already shows.
 			if (currentItem.pendingContent) {
@@ -4354,20 +4565,25 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 				return true
 			})
 
-			// Add environment details as its own text block, separate from tool
-			// results.
-			const notices = [...this.pendingModelNotices]
-			const finalUserContent = [
-				...contentWithoutEnvDetails,
-				...notices.map((notice) => ({ type: "text" as const, text: notice.text })),
-				{ type: "text" as const, text: environmentDetails },
-			]
 			// Retries reuse the saved turn. Empty content can resume a turn already in history.
 			const isEmptyUserContent = currentUserContent.length === 0
 			const shouldAddUserMessage = shouldAddUserMessageToHistory({
 				retryAttempt: currentItem.retryAttempt,
 				isEmptyUserContent,
 			})
+			// Only a message that goes into the history can carry them; otherwise they wait for the next one.
+			const backgroundResults = shouldAddUserMessage ? this.backgroundJobs.takeUndelivered() : []
+			await this.sayBackgroundJobResults(backgroundResults)
+
+			// Add environment details as its own text block, separate from tool
+			// results.
+			const notices = [...this.pendingModelNotices]
+			const finalUserContent = [
+				...contentWithoutEnvDetails,
+				...notices.map((notice) => ({ type: "text" as const, text: notice.text })),
+				...backgroundCompletionBlocks(backgroundResults),
+				{ type: "text" as const, text: environmentDetails },
+			]
 			if (shouldAddUserMessage) {
 				await this.addToApiConversationHistory({ role: "user", content: finalUserContent })
 				this.messageCounts.user++
@@ -4397,6 +4613,8 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 				let inputTokens = 0
 				let outputTokens = 0
 				let totalCost: number | undefined
+				// Kept when the background usage report rewrites the row later.
+				let stoppedByUser: ClineApiReqCancelReason | undefined
 
 				// We can't use `api_req_finished` anymore since it's a unique case
 				// where it could come after a streaming message (i.e. in the middle
@@ -4451,7 +4669,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 						cacheInvalidationCost,
 						cacheExpiresAt,
 						cost: totalCost ?? costResult.totalCost,
-						cancelReason,
+						cancelReason: cancelReason ?? stoppedByUser,
 						streamingFailedMessage,
 					} satisfies ClineApiReqInfo)
 				}
@@ -4523,6 +4741,8 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 				// limit error, which gets thrown on the first chunk).
 				const requestApi = this.api
 				const requestApiConfiguration = { ...this.apiConfiguration }
+				this.requestActivity?.setPhase("waiting")
+				this.postTaskActivity(true)
 				const stream = this.attemptApiRequest(currentItem.retryAttempt ?? 0, {
 					skipProviderRateLimit: true,
 					requestModelInfo: streamModelInfo,
@@ -4547,10 +4767,41 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 						return signal ? detachOnAbort(pending, signal) : pending
 					}
 
-					let item = await nextChunkWithAbort()
+					// A stopped response ends the stream like its last chunk did.
+					const interrupted = new Promise<never>((_, reject) => {
+						responseInterrupt.signal.addEventListener(
+							"abort",
+							() => reject(responseInterrupt.signal.reason),
+							{
+								once: true,
+							},
+						)
+					})
+					interrupted.catch(() => {})
+					const streamEnd: IteratorReturnResult<undefined> = { done: true, value: undefined }
+					const nextChunkOrInterrupt = async () => {
+						if (responseInterrupt.signal.aborted) {
+							return streamEnd
+						}
+						try {
+							const next = await Promise.race([nextChunkWithAbort(), interrupted])
+							// Counted on arrival: the loop below handles each chunk only once the next one arrived.
+							if (!next.done && next.value) {
+								this.postTaskActivity(this.requestActivity?.addChunk(next.value) ?? false)
+							}
+							return next
+						} catch (error) {
+							if (responseInterrupt.signal.aborted && !this.abort) {
+								return streamEnd
+							}
+							throw error
+						}
+					}
+
+					let item = await nextChunkOrInterrupt()
 					while (!item.done) {
 						const chunk = item.value
-						item = await nextChunkWithAbort()
+						item = await nextChunkOrInterrupt()
 						if (!chunk) {
 							// Sometimes chunk is undefined, no idea that can cause
 							// it, but this workaround seems to fix it.
@@ -4867,6 +5118,26 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 							assistantMessage +=
 								"\n\n[Response interrupted by a tool use result. Only one tool may be used at a time and should be placed at the end of the message.]"
 							break
+						}
+					}
+
+					if (responseInterrupt.signal.aborted && !this.abort) {
+						this.responseInterrupted = true
+						// Without a block the presenter never runs, and nothing else ends the wait for this turn.
+						if (this.assistantMessageContent.length === 0) {
+							this.userMessageContentReady = true
+						}
+						// Releases the request; `return()` waits for a pending `next()`, which the aborted request settles.
+						Promise.resolve(stream.return?.(undefined)).catch(() => {})
+						stoppedByUser = "user_cancelled"
+						updateApiReqMsg()
+						// A tool row still streaming will not be run, so it must not keep waiting for an answer.
+						const lastMessage = this.clineMessages.at(-1)
+						if (lastMessage?.type === "ask" && lastMessage.partial) {
+							lastMessage.partial = false
+							lastMessage.isAnswered = true
+							this.cancelPendingPartialMessageUpdate()
+							await this.updateClineMessage(lastMessage)
 						}
 					}
 
@@ -5220,6 +5491,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 					this.isStreaming = false
 					// Clean up the abort controller when streaming completes
 					this.currentRequestAbortController = undefined
+					this.endRequestActivity()
 				}
 
 				// Need to call here in case the stream was aborted.
@@ -5381,6 +5653,11 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 				// This ensures that when new_task triggers delegation and calls flushPendingToolResultsToHistory(),
 				// the assistant message is already in history. Otherwise, tool_result blocks would appear
 				// BEFORE their corresponding tool_use blocks, causing API errors.
+
+				if (this.responseInterrupted) {
+					const note = "[Response interrupted by the user]"
+					assistantMessage = assistantMessage ? `${assistantMessage}\n\n${note}` : note
+				}
 
 				// Check if we have any content to process (text or tool uses)
 				const hasTextContent = assistantMessage.length > 0
@@ -5584,7 +5861,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 						(block) => block.type === "tool_use" || block.type === "mcp_tool_use",
 					)
 
-					if (!didToolUse) {
+					if (!didToolUse && !this.responseInterrupted) {
 						// Increment consecutive no-tool-use counter
 						this.consecutiveNoToolUseCount++
 
@@ -5600,9 +5877,19 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 							type: "text",
 							text: formatResponse.noToolsUsed(),
 						})
-					} else {
+					} else if (didToolUse) {
 						// Reset counter when tools are used successfully
 						this.consecutiveNoToolUseCount = 0
+					}
+
+					if (this.backgroundWaitBaseline !== undefined) {
+						this.userMessageContent.push(...(await this.waitForBackgroundJobOrUser()))
+						if (this.userMessageContent.length === 0) {
+							this.userMessageContent.push({
+								type: "text",
+								text: "[The user stopped your response and then asked you to continue.]",
+							})
+						}
 					}
 
 					if (this.userMessageContent.length > 0) {
@@ -6544,6 +6831,11 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 			this.isWaitingForFirstChunk = false
 		} catch (error) {
 			this.isWaitingForFirstChunk = false
+			if (this.responseInterrupt?.signal.aborted) {
+				// The user stopped the response; retrying or asking about the failure would undo that.
+				this.currentRequestAbortController = undefined
+				throw error
+			}
 			const isContextWindowExceededError = checkContextWindowExceededError(error)
 
 			if (!isContextWindowExceededError) {
@@ -6668,7 +6960,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 			// Show countdown timer with exponential backoff
 			for (let i = finalDelay; i > 0; i--) {
 				// Check abort flag during countdown to allow early exit
-				if (this.abort) {
+				if (this.abort || this.responseInterrupt?.signal.aborted) {
 					throw new Error(`[Task#${this.taskId}] Aborted during retry countdown`)
 				}
 

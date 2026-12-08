@@ -546,5 +546,40 @@
 	"diffView": {
 		"hiddenLines_one": "{{count}} verborgen regel",
 		"hiddenLines_other": "{{count}} verborgen regels"
+	},
+	"taskActivity": {
+		"phase": {
+			"preparing": "Verzoek voorbereiden",
+			"waiting": "Wachten op het model",
+			"thinking": "Denkt na",
+			"writing": "Schrijft",
+			"toolCall": "Schrijft een tool-aanroep",
+			"toolCallNamed": "Schrijft {{tool}}"
+		},
+		"tokens": "{{tokens}} tokens",
+		"stop": "Stop",
+		"stopTooltip": "Stop dit antwoord. Tool-aanroepen die nog niet gestart zijn, worden niet uitgevoerd. Achtergrondtaken lopen door, en Zoo wacht tot er een klaar is of je een bericht stuurt.",
+		"waitingForJobOrMessage": "Wachten tot een achtergrondtaak klaar is of je een bericht stuurt",
+		"waitingForMessage": "Wachten op je bericht",
+		"backgroundJobs": "Op de achtergrond: {{count}}",
+		"showDetails": "Details tonen",
+		"hideDetails": "Details verbergen",
+		"showInChat": "Tonen in chat",
+		"workingDirectory": "Werkmap: {{cwd}}",
+		"background": "Achtergrond",
+		"backgroundTooltip": "Naar de achtergrond verplaatsen. Het model krijgt het resultaat als het klaar is. Tot dan wacht Zoo tot een achtergrondtaak klaar is of je een bericht stuurt.",
+		"inBackground": "Op de achtergrond",
+		"result": {
+			"command": "Achtergrondopdracht klaar",
+			"mcp": "MCP-aanroep op de achtergrond klaar",
+			"cancelled": "Achtergrondtaak geannuleerd",
+			"reason": "Reden: {{reason}}",
+			"stopped": "Achtergrondtaak gestopt door Zoo"
+		}
+	},
+	"backgroundJobTool": {
+		"output": "Nieuwe uitvoer van achtergrondtaak {{id}} lezen",
+		"wait": "Wachten op achtergrondtaak {{id}}",
+		"stop": "Achtergrondtaak {{id}} stoppen"
 	}
 }

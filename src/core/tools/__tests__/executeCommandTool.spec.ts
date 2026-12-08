@@ -73,6 +73,7 @@ vitest.mock("../../../services/destructive-command-guard", () => ({
 // Import the module
 import * as executeCommandModule from "../ExecuteCommandTool"
 import { TaskCommandAllowlist } from "../../task/TaskCommandAllowlist"
+import { BackgroundJobs } from "../../task/BackgroundJobs"
 const { executeCommandTool } = executeCommandModule
 
 // Spies installed on the auto-approval module are not restored between tests,
@@ -113,6 +114,8 @@ describe("executeCommandTool", () => {
 			supersedePendingAsk: vitest.fn(),
 			terminalProcesses: new Map(),
 			reasonCancellableExecutions: new Map(),
+			backgroundableExecutions: new Map(),
+			backgroundJobs: new BackgroundJobs(),
 			recordBlanketCommandDenial: vitest.fn(),
 			commandAllowlist: new TaskCommandAllowlist(),
 			providerRef: {

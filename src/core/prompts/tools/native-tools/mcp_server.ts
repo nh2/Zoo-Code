@@ -2,6 +2,29 @@ import type OpenAI from "openai"
 import { McpHub } from "../../../../services/mcp/McpHub"
 import { buildMcpToolName } from "../../../../utils/mcp-name"
 import { normalizeToolSchema, type JsonSchema } from "../../../../utils/json-schema"
+import { MCP_RUN_IN_BACKGROUND_ARGUMENT } from "../../../../shared/tools"
+
+const RUN_IN_BACKGROUND_DESCRIPTION =
+	"Zoo Code: set true to run this call in the background and continue at once; the result arrives in a later message, and the background_job tool waits for it or stops it. Not sent to the MCP server."
+
+/** Offers {@link MCP_RUN_IN_BACKGROUND_ARGUMENT} on an object schema, unless the server already uses that name. */
+export function withRunInBackgroundArgument(schema: JsonSchema): JsonSchema {
+	if (schema.type !== undefined && schema.type !== "object") {
+		return schema
+	}
+	const properties = schema.properties ?? {}
+	if (Object.hasOwn(properties, MCP_RUN_IN_BACKGROUND_ARGUMENT)) {
+		return schema
+	}
+	return {
+		...schema,
+		type: "object",
+		properties: {
+			...properties,
+			[MCP_RUN_IN_BACKGROUND_ARGUMENT]: { type: "boolean", description: RUN_IN_BACKGROUND_DESCRIPTION },
+		},
+	}
+}
 
 /**
  * Dynamically generates native tool definitions for all enabled tools across connected MCP servers.
@@ -57,6 +80,7 @@ export function getMcpServerTools(mcpHub?: McpHub, allowedServers?: string[]): O
 				// No schema provided - create a minimal valid schema
 				parameters = { type: "object", additionalProperties: false } as JsonSchema
 			}
+			parameters = withRunInBackgroundArgument(parameters)
 
 			const toolDefinition: OpenAI.Chat.ChatCompletionTool = {
 				type: "function",

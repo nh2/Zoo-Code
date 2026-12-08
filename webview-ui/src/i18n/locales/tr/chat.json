@@ -547,5 +547,40 @@
 	"diffView": {
 		"hiddenLines_one": "{{count}} gizli satır",
 		"hiddenLines_other": "{{count}} gizli satır"
+	},
+	"taskActivity": {
+		"phase": {
+			"preparing": "İstek hazırlanıyor",
+			"waiting": "Model bekleniyor",
+			"thinking": "Düşünüyor",
+			"writing": "Yazıyor",
+			"toolCall": "Araç çağrısı yazıyor",
+			"toolCallNamed": "{{tool}} yazıyor"
+		},
+		"tokens": "{{tokens}} token",
+		"stop": "Durdur",
+		"stopTooltip": "Bu yanıtı durdur. Henüz başlamamış araç çağrıları çalışmaz. Arka plan işleri devam eder ve Zoo biri bitene ya da sen mesaj gönderene kadar bekler.",
+		"waitingForJobOrMessage": "Bir arka plan işinin bitmesi ya da mesajın bekleniyor",
+		"waitingForMessage": "Mesajın bekleniyor",
+		"backgroundJobs": "Arka planda çalışan: {{count}}",
+		"showDetails": "Ayrıntıları göster",
+		"hideDetails": "Ayrıntıları gizle",
+		"showInChat": "Sohbette göster",
+		"workingDirectory": "Çalışma dizini: {{cwd}}",
+		"background": "Arka plan",
+		"backgroundTooltip": "Arka plana taşı. Bittiğinde model sonucu alır. O zamana kadar Zoo bir arka plan işinin bitmesini ya da mesajını bekler.",
+		"inBackground": "Arka planda",
+		"result": {
+			"command": "Arka plan komutu bitti",
+			"mcp": "Arka plan MCP çağrısı bitti",
+			"cancelled": "Arka plan işi iptal edildi",
+			"reason": "Neden: {{reason}}",
+			"stopped": "Arka plan işi Zoo tarafından durduruldu"
+		}
+	},
+	"backgroundJobTool": {
+		"output": "Arka plan işi {{id}} yeni çıktısını oku",
+		"wait": "Arka plan işi {{id}} için bekle",
+		"stop": "Arka plan işi {{id}} durdur"
 	}
 }

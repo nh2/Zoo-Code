@@ -2384,6 +2384,42 @@ describe("webviewMessageHandler - setMcpToolArgumentLanguage", () => {
 	})
 })
 
+describe("webviewMessageHandler - background jobs and stopping a response", () => {
+	beforeEach(() => {
+		vi.clearAllMocks()
+	})
+
+	it.each([
+		[{ type: "backgroundExecution", executionId: "42" } as const, "backgroundExecution", ["42"]],
+		[{ type: "cancelBackgroundJob", backgroundJobId: "bg-1" } as const, "cancelBackgroundJob", ["bg-1"]],
+		[{ type: "interruptResponse" } as const, "interruptResponse", []],
+	])("routes $type to the current task", async (message, method, args) => {
+		const task = {
+			backgroundExecution: vi.fn(),
+			cancelBackgroundJob: vi.fn(),
+			interruptResponse: vi.fn(),
+		}
+		vi.mocked(mockClineProvider.getCurrentTask).mockReturnValue(task as Partial<Task> as Task)
+
+		await webviewMessageHandler(mockClineProvider, message)
+
+		expect(task[method as keyof typeof task]).toHaveBeenCalledWith(...args)
+	})
+
+	it.each([{ type: "backgroundExecution" } as const, { type: "cancelBackgroundJob" } as const])(
+		"ignores $type without an ID",
+		async (message) => {
+			const task = { backgroundExecution: vi.fn(), cancelBackgroundJob: vi.fn() }
+			vi.mocked(mockClineProvider.getCurrentTask).mockReturnValue(task as Partial<Task> as Task)
+
+			await webviewMessageHandler(mockClineProvider, message)
+
+			expect(task.backgroundExecution).not.toHaveBeenCalled()
+			expect(task.cancelBackgroundJob).not.toHaveBeenCalled()
+		},
+	)
+})
+
 describe("webviewMessageHandler - requestCommands", () => {
 	beforeEach(() => {
 		vi.clearAllMocks()

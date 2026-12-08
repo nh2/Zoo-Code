@@ -544,5 +544,40 @@
 	},
 	"diffView": {
 		"hiddenLines_other": "{{count}} baris tersembunyi"
+	},
+	"taskActivity": {
+		"phase": {
+			"preparing": "Menyiapkan permintaan",
+			"waiting": "Menunggu model",
+			"thinking": "Berpikir",
+			"writing": "Menulis",
+			"toolCall": "Menulis panggilan tool",
+			"toolCallNamed": "Menulis {{tool}}"
+		},
+		"tokens": "{{tokens}} token",
+		"stop": "Hentikan",
+		"stopTooltip": "Hentikan respons ini. Panggilan tool yang belum dimulai tidak dijalankan. Tugas latar belakang tetap berjalan, dan Zoo menunggu sampai salah satunya selesai atau kamu mengirim pesan.",
+		"waitingForJobOrMessage": "Menunggu tugas latar belakang selesai atau pesan darimu",
+		"waitingForMessage": "Menunggu pesanmu",
+		"backgroundJobs": "Berjalan di latar belakang: {{count}}",
+		"showDetails": "Tampilkan detail",
+		"hideDetails": "Sembunyikan detail",
+		"showInChat": "Tampilkan di chat",
+		"workingDirectory": "Direktori kerja: {{cwd}}",
+		"background": "Latar belakang",
+		"backgroundTooltip": "Pindahkan ke latar belakang. Model mendapat hasilnya saat selesai. Sampai saat itu, Zoo menunggu tugas latar belakang selesai atau pesan darimu.",
+		"inBackground": "Di latar belakang",
+		"result": {
+			"command": "Perintah latar belakang selesai",
+			"mcp": "Panggilan MCP latar belakang selesai",
+			"cancelled": "Tugas latar belakang dibatalkan",
+			"reason": "Alasan: {{reason}}",
+			"stopped": "Tugas latar belakang dihentikan oleh Zoo"
+		}
+	},
+	"backgroundJobTool": {
+		"output": "Baca output baru dari tugas latar belakang {{id}}",
+		"wait": "Tunggu tugas latar belakang {{id}}",
+		"stop": "Hentikan tugas latar belakang {{id}}"
 	}
 }

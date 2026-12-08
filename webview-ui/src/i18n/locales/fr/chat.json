@@ -554,5 +554,40 @@
 		"hiddenLines_one": "{{count}} ligne masquée",
 		"hiddenLines_many": "{{count}} de lignes masquées",
 		"hiddenLines_other": "{{count}} lignes masquées"
+	},
+	"taskActivity": {
+		"phase": {
+			"preparing": "Préparation de la requête",
+			"waiting": "En attente du modèle",
+			"thinking": "Réflexion",
+			"writing": "Rédaction",
+			"toolCall": "Rédaction d'un appel d'outil",
+			"toolCallNamed": "Rédaction de {{tool}}"
+		},
+		"tokens": "{{tokens}} tokens",
+		"stop": "Arrêter",
+		"stopTooltip": "Arrête cette réponse. Les appels d'outils pas encore lancés ne s'exécutent pas. Les tâches en arrière-plan continuent, et Zoo attend qu'une se termine ou que tu envoies un message.",
+		"waitingForJobOrMessage": "En attente de la fin d'une tâche en arrière-plan ou de ton message",
+		"waitingForMessage": "En attente de ton message",
+		"backgroundJobs": "En arrière-plan : {{count}}",
+		"showDetails": "Afficher les détails",
+		"hideDetails": "Masquer les détails",
+		"showInChat": "Afficher dans le chat",
+		"workingDirectory": "Répertoire de travail : {{cwd}}",
+		"background": "Arrière-plan",
+		"backgroundTooltip": "Passer en arrière-plan. Le modèle reçoit le résultat à la fin. D'ici là, Zoo attend la fin d'une tâche en arrière-plan ou ton message.",
+		"inBackground": "En arrière-plan",
+		"result": {
+			"command": "Commande en arrière-plan terminée",
+			"mcp": "Appel MCP en arrière-plan terminé",
+			"cancelled": "Tâche en arrière-plan annulée",
+			"reason": "Raison : {{reason}}",
+			"stopped": "Tâche en arrière-plan arrêtée par Zoo"
+		}
+	},
+	"backgroundJobTool": {
+		"output": "Lire la nouvelle sortie de la tâche en arrière-plan {{id}}",
+		"wait": "Attendre la tâche en arrière-plan {{id}}",
+		"stop": "Arrêter la tâche en arrière-plan {{id}}"
 	}
 }

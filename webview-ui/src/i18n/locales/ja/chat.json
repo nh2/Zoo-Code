@@ -538,5 +538,40 @@
 	},
 	"diffView": {
 		"hiddenLines_other": "{{count}} 行が非表示"
+	},
+	"taskActivity": {
+		"phase": {
+			"preparing": "リクエストを準備中",
+			"waiting": "モデルを待機中",
+			"thinking": "考え中",
+			"writing": "書き込み中",
+			"toolCall": "ツール呼び出しを作成中",
+			"toolCallNamed": "{{tool}} を作成中"
+		},
+		"tokens": "{{tokens}} tokens",
+		"stop": "停止",
+		"stopTooltip": "この応答を停止します。まだ開始していないツール呼び出しは実行されません。バックグラウンドジョブは続行し、Zooはどれかが終わるか、あなたがメッセージを送るまで待ちます。",
+		"waitingForJobOrMessage": "バックグラウンドジョブの完了かメッセージを待機中",
+		"waitingForMessage": "メッセージを待機中",
+		"backgroundJobs": "バックグラウンドで実行中: {{count}}",
+		"showDetails": "詳細を表示",
+		"hideDetails": "詳細を非表示",
+		"showInChat": "チャットで表示",
+		"workingDirectory": "作業ディレクトリ: {{cwd}}",
+		"background": "バックグラウンド",
+		"backgroundTooltip": "バックグラウンドに移動します。完了するとモデルが結果を受け取ります。それまでZooはバックグラウンドジョブの完了かメッセージを待ちます。",
+		"inBackground": "バックグラウンド",
+		"result": {
+			"command": "バックグラウンドのコマンドが完了",
+			"mcp": "バックグラウンドのMCP呼び出しが完了",
+			"cancelled": "バックグラウンドジョブをキャンセルしました",
+			"reason": "理由: {{reason}}",
+			"stopped": "Zoo がバックグラウンドジョブを停止しました"
+		}
+	},
+	"backgroundJobTool": {
+		"output": "バックグラウンドジョブ {{id}} の新しい出力を読む",
+		"wait": "バックグラウンドジョブ {{id}} を待つ",
+		"stop": "バックグラウンドジョブ {{id}} を停止"
 	}
 }

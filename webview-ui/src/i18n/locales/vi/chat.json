@@ -539,5 +539,40 @@
 	},
 	"diffView": {
 		"hiddenLines_other": "{{count}} dòng bị ẩn"
+	},
+	"taskActivity": {
+		"phase": {
+			"preparing": "Đang chuẩn bị yêu cầu",
+			"waiting": "Đang chờ mô hình",
+			"thinking": "Đang suy nghĩ",
+			"writing": "Đang viết",
+			"toolCall": "Đang viết lệnh gọi công cụ",
+			"toolCallNamed": "Đang viết {{tool}}"
+		},
+		"tokens": "{{tokens}} token",
+		"stop": "Dừng",
+		"stopTooltip": "Dừng phản hồi này. Các lệnh gọi công cụ chưa bắt đầu sẽ không chạy. Các tác vụ nền vẫn tiếp tục, và Zoo chờ đến khi một tác vụ xong hoặc bạn gửi tin nhắn.",
+		"waitingForJobOrMessage": "Đang chờ một tác vụ nền xong hoặc tin nhắn của bạn",
+		"waitingForMessage": "Đang chờ tin nhắn của bạn",
+		"backgroundJobs": "Đang chạy nền: {{count}}",
+		"showDetails": "Hiện chi tiết",
+		"hideDetails": "Ẩn chi tiết",
+		"showInChat": "Hiện trong chat",
+		"workingDirectory": "Thư mục làm việc: {{cwd}}",
+		"background": "Chạy nền",
+		"backgroundTooltip": "Chuyển sang chạy nền. Mô hình nhận kết quả khi xong. Đến lúc đó, Zoo chờ một tác vụ nền xong hoặc tin nhắn của bạn.",
+		"inBackground": "Đang chạy nền",
+		"result": {
+			"command": "Lệnh chạy nền đã xong",
+			"mcp": "Lệnh gọi MCP chạy nền đã xong",
+			"cancelled": "Đã hủy tác vụ nền",
+			"reason": "Lý do: {{reason}}",
+			"stopped": "Zoo đã dừng tác vụ nền"
+		}
+	},
+	"backgroundJobTool": {
+		"output": "Đọc đầu ra mới của tác vụ nền {{id}}",
+		"wait": "Chờ tác vụ nền {{id}}",
+		"stop": "Dừng tác vụ nền {{id}}"
 	}
 }

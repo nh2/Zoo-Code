@@ -554,5 +554,40 @@
 		"hiddenLines_one": "{{count}} linha oculta",
 		"hiddenLines_many": "{{count}} de linhas ocultas",
 		"hiddenLines_other": "{{count}} linhas ocultas"
+	},
+	"taskActivity": {
+		"phase": {
+			"preparing": "Preparando a solicitação",
+			"waiting": "Aguardando o modelo",
+			"thinking": "Pensando",
+			"writing": "Escrevendo",
+			"toolCall": "Escrevendo uma chamada de ferramenta",
+			"toolCallNamed": "Escrevendo {{tool}}"
+		},
+		"tokens": "{{tokens}} tokens",
+		"stop": "Parar",
+		"stopTooltip": "Pare esta resposta. Chamadas de ferramenta que não começaram não são executadas. As tarefas em segundo plano continuam, e o Zoo espera até uma terminar ou você enviar uma mensagem.",
+		"waitingForJobOrMessage": "Aguardando uma tarefa em segundo plano terminar ou sua mensagem",
+		"waitingForMessage": "Aguardando sua mensagem",
+		"backgroundJobs": "Em segundo plano: {{count}}",
+		"showDetails": "Mostrar detalhes",
+		"hideDetails": "Ocultar detalhes",
+		"showInChat": "Mostrar no chat",
+		"workingDirectory": "Diretório de trabalho: {{cwd}}",
+		"background": "Segundo plano",
+		"backgroundTooltip": "Mover para segundo plano. O modelo recebe o resultado quando terminar. Até lá, o Zoo espera uma tarefa em segundo plano terminar ou sua mensagem.",
+		"inBackground": "Em segundo plano",
+		"result": {
+			"command": "Comando em segundo plano concluído",
+			"mcp": "Chamada MCP em segundo plano concluída",
+			"cancelled": "Tarefa em segundo plano cancelada",
+			"reason": "Motivo: {{reason}}",
+			"stopped": "Tarefa em segundo plano parada pelo Zoo"
+		}
+	},
+	"backgroundJobTool": {
+		"output": "Ler a nova saída da tarefa em segundo plano {{id}}",
+		"wait": "Aguardar a tarefa em segundo plano {{id}}",
+		"stop": "Parar a tarefa em segundo plano {{id}}"
 	}
 }

@@ -4,6 +4,7 @@ import { createRateLimitClock } from "../RateLimitClock"
 import { Task } from "../Task"
 import { TaskCommandAllowlist } from "../TaskCommandAllowlist"
 import { setAbortLatch } from "../../../test-utils/run-state"
+import { BackgroundJobs } from "../BackgroundJobs"
 
 // Lightweight `Task` doubles for driving `Task.ask` and one streaming turn
 // without the extension host. Specs using `attachTurnHarness` must also mock
@@ -49,6 +50,7 @@ export async function attachQueue(task: Task) {
 	const { MessageQueueService } = await import("../../message-queue/MessageQueueService")
 	const queue = new MessageQueueService()
 	Object.defineProperty(task, "messageQueueService", { value: queue })
+	Object.defineProperty(task, "backgroundJobs", { value: new BackgroundJobs() })
 	return queue
 }
 

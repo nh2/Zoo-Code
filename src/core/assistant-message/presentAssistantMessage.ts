@@ -21,6 +21,7 @@ import { Task } from "../task/Task"
 import { listFilesTool } from "../tools/ListFilesTool"
 import { readFileTool } from "../tools/ReadFileTool"
 import { readCommandOutputTool } from "../tools/ReadCommandOutputTool"
+import { backgroundJobTool } from "../tools/BackgroundJobTool"
 import { writeToFileTool } from "../tools/WriteToFileTool"
 import { editTool } from "../tools/EditTool"
 import { searchReplaceTool } from "../tools/SearchReplaceTool"
@@ -56,6 +57,11 @@ export function contentStopToolResult(toolName: string, stopReason: string): str
 		`The provider stopped your response (stop reason: ${stopReason}) while you were writing this ${toolName} call. ` +
 		`The call was cut off and was not run. Resending the same content is likely to be stopped again.`
 	)
+}
+
+/** Tool result for a call the model was still writing, or had not run yet, when the user stopped its response. */
+export function interruptedToolResult(toolName: string): string {
+	return `The user stopped your response before this ${toolName} call ran. The call was not run.`
 }
 
 /**
@@ -179,6 +185,18 @@ async function presentAssistantMessageBlock(cline: Task, policySnapshot: Request
 			// These are converted to the same execution path as use_mcp_tool but preserve
 			// their original name in API history
 			const mcpBlock = block as McpToolUse
+
+			if (cline.responseInterrupted && !mcpBlock.partial) {
+				if (mcpBlock.id) {
+					cline.pushToolResultToUserContent({
+						type: "tool_result",
+						tool_use_id: sanitizeToolUseId(mcpBlock.id),
+						content: formatResponse.toolError(interruptedToolResult(mcpBlock.name)),
+						is_error: true,
+					})
+				}
+				break
+			}
 
 			if (cline.contentStopReason && !mcpBlock.partial) {
 				if (mcpBlock.id) {
@@ -548,6 +566,8 @@ async function presentAssistantMessageBlock(cline: Task, policySnapshot: Request
 						return `[${block.name} for '${block.params.query}']`
 					case "read_command_output":
 						return `[${block.name} for '${block.params.artifact_id}']`
+					case "background_job":
+						return `[${block.name} ${block.params.action ?? ""} for '${block.params.job_id ?? ""}']`
 					case "update_todo_list":
 						return `[${block.name}]`
 					case "send_user_message":
@@ -596,6 +616,16 @@ async function presentAssistantMessageBlock(cline: Task, policySnapshot: Request
 			//
 			// This avoids executing an invalid tool_use block and prevents duplicate/fragmented
 			// error reporting.
+			if (cline.responseInterrupted && !block.partial) {
+				cline.pushToolResultToUserContent({
+					type: "tool_result",
+					tool_use_id: sanitizeToolUseId(toolCallId),
+					content: formatResponse.toolError(interruptedToolResult(block.name)),
+					is_error: true,
+				})
+				break
+			}
+
 			if (cline.contentStopReason && !block.partial) {
 				cline.pushToolResultToUserContent({
 					type: "tool_result",
@@ -1042,6 +1072,14 @@ async function presentAssistantMessageBlock(cline: Task, policySnapshot: Request
 					break
 				case "read_command_output":
 					await readCommandOutputTool.handle(cline, block as ToolUse<"read_command_output">, {
+						askApproval,
+						handleError,
+						pushToolResult,
+						toolCallId,
+					})
+					break
+				case "background_job":
+					await backgroundJobTool.handle(cline, block as ToolUse<"background_job">, {
 						askApproval,
 						handleError,
 						pushToolResult,

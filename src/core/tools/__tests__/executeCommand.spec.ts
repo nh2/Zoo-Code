@@ -27,6 +27,7 @@ vitest.mock("../../../integrations/terminal/ExecaTerminal")
 
 // Import the actual executeCommand function (not mocked)
 import { executeCommandInTerminal } from "../ExecuteCommandTool"
+import { BackgroundJobs } from "../../task/BackgroundJobs"
 
 // Tests for the executeCommand function
 describe("executeCommand", () => {
@@ -60,6 +61,8 @@ describe("executeCommand", () => {
 			say: vitest.fn().mockResolvedValue(undefined),
 			terminalProcesses: new Map(),
 			reasonCancellableExecutions: new Map(),
+			backgroundableExecutions: new Map(),
+			backgroundJobs: new BackgroundJobs(),
 		}
 
 		// Create mock process that resolves immediately
@@ -434,7 +437,7 @@ describe("executeCommand", () => {
 			expect(mockTask.terminalProcesses.size).toBe(0)
 		})
 
-		function runControllableCommand() {
+		function runControllableCommand(extra: Partial<ExecuteCommandOptions> = {}) {
 			let callbacks!: RooTerminalCallbacks
 			let finish!: () => void
 			const control = { continue: vitest.fn(), abort: vitest.fn() }
@@ -457,8 +460,10 @@ describe("executeCommand", () => {
 				toolCallId: "call-1",
 				command: "sleep 100",
 				terminalShellIntegrationDisabled: false,
+				...extra,
 			})
-			return { process: control, complete, execution }
+			const emitLines = (lines: string) => callbacks.onLine(lines, process)
+			return { process: control, complete, emitLines, execution }
 		}
 
 		it("cancel with reason kills the command and hands the reason to the model", async () => {
@@ -493,6 +498,104 @@ describe("executeCommand", () => {
 			expect(result).not.toContain("cancelled_by_user")
 			expect(mockTask.say).not.toHaveBeenCalledWith("user_feedback", "too late")
 			expect(mockTask.reasonCancellableExecutions.size).toBe(0)
+		})
+
+		describe("moving to the background", () => {
+			it("returns at once and reports the result when the command finishes", async () => {
+				const { process, complete, execution } = runControllableCommand()
+				await vitest.waitFor(() => expect(mockTask.backgroundableExecutions.has("exec-1")).toBe(true))
+
+				expect(mockTask.backgroundableExecutions.get("exec-1")()).toBe(true)
+				const [rejected, result] = await execution
+
+				expect(rejected).toBe(false)
+				expect(result).toContain("moved this command `sleep 100` to the background (job ID: bg-1)")
+				expect(process.continue).not.toHaveBeenCalled()
+				expect(mockTask.backgroundJobs.list()).toMatchObject([
+					{ id: "bg-1", executionId: "exec-1", cwd: "/test/project" },
+				])
+				expect(mockTask.backgroundableExecutions.size).toBe(0)
+
+				const sayCalls = mockTask.say.mock.calls.length
+				complete("all done", { exitCode: 0 })
+				await vitest.waitFor(() => expect(mockTask.backgroundJobs.list()).toEqual([]))
+
+				const [completion] = mockTask.backgroundJobs.takeUndelivered()
+				expect(completion.text).toContain("Command executed in terminal")
+				expect(completion.text).toContain("Exit code: 0")
+				expect(completion.cancelled).toBe(false)
+				// The chat has moved on; the row gets the output through status messages instead.
+				expect(mockTask.say.mock.calls.length).toBe(sayCalls)
+			})
+
+			it("starts there at once when the model asks, and reads each new output once", async () => {
+				vitest.mocked(Terminal.compressTerminalOutput).mockImplementation((output) => output)
+				const { complete, emitLines, execution } = runControllableCommand({ startInBackground: true })
+
+				const [rejected, result] = await execution
+
+				expect(rejected).toBe(false)
+				expect(result).toContain("This command `sleep 100` runs in the background, as you asked (job ID: bg-1)")
+				expect(mockTask.backgroundJobs.list()).toMatchObject([{ id: "bg-1", startedBy: "model" }])
+
+				await emitLines("line 1\n")
+				await emitLines("line 2\n")
+				expect(mockTask.backgroundJobs.readOutput("bg-1")).toBe("line 1\nline 2\n")
+				expect(mockTask.backgroundJobs.readOutput("bg-1")).toBe("")
+				await emitLines("line 3\n")
+				expect(mockTask.backgroundJobs.readOutput("bg-1")).toBe("line 3\n")
+
+				complete("all done", { exitCode: 0 })
+				await vitest.waitFor(() => expect(mockTask.backgroundJobs.list()).toEqual([]))
+				expect(mockTask.backgroundJobs.takeUndelivered()[0].text).toContain("Exit code: 0")
+			})
+
+			it("does not repeat the output that the tool result carried, and says when output was dropped", async () => {
+				vitest.mocked(Terminal.compressTerminalOutput).mockImplementation((output) => output)
+				const { emitLines, execution } = runControllableCommand()
+				await vitest.waitFor(() => expect(mockTask.backgroundableExecutions.has("exec-1")).toBe(true))
+				await emitLines("before\n")
+
+				mockTask.backgroundableExecutions.get("exec-1")()
+				const [, result] = await execution
+
+				expect(result).toContain("Output so far:\nbefore\n")
+				expect(mockTask.backgroundJobs.readOutput("bg-1")).toBe("")
+				await emitLines("x".repeat(100_010))
+				expect(mockTask.backgroundJobs.readOutput("bg-1")).toBe(
+					`[10 earlier characters are no longer available]\n${"x".repeat(100_000)}`,
+				)
+			})
+
+			it("refuses once the command has exited", async () => {
+				const { complete, execution } = runControllableCommand()
+				await vitest.waitFor(() => expect(mockTask.backgroundableExecutions.has("exec-1")).toBe(true))
+				const background = mockTask.backgroundableExecutions.get("exec-1")
+
+				complete("all done", { exitCode: 0 })
+				expect(background()).toBe(false)
+				const [, result] = await execution
+
+				expect(result).toContain("Exit code: 0")
+				expect(mockTask.backgroundJobs.list()).toEqual([])
+				expect(mockTask.backgroundJobs.completionCount).toBe(0)
+			})
+
+			it("kills the command when the user cancels the job", async () => {
+				const { process, complete, execution } = runControllableCommand()
+				await vitest.waitFor(() => expect(mockTask.backgroundableExecutions.has("exec-1")).toBe(true))
+				mockTask.backgroundableExecutions.get("exec-1")()
+				await execution
+				process.abort.mockImplementation(() => complete("", { exitCode: undefined, signalName: "SIGINT" }))
+
+				expect(mockTask.backgroundJobs.cancel("bg-1")).toBe(true)
+				await vitest.waitFor(() => expect(mockTask.backgroundJobs.list()).toEqual([]))
+
+				const [completion] = mockTask.backgroundJobs.takeUndelivered()
+				expect(process.abort).toHaveBeenCalledTimes(1)
+				expect(completion.cancelled).toBe(true)
+				expect(completion.text).toContain("SIGINT")
+			})
 		})
 
 		it("posts timeout status when command execution exceeds the user limit", async () => {

@@ -37,9 +37,10 @@ const truncatedCommand =
 
 type TestToolResult = { type: "tool_result"; tool_use_id: string; content: string; is_error?: boolean }
 
-function makeTask(contentStopReason: string | undefined, block: Record<string, unknown>) {
+function makeTask(contentStopReason: string | undefined, block: Record<string, unknown>, responseInterrupted = false) {
 	const userMessageContent: TestToolResult[] = []
 	return {
+		responseInterrupted,
 		taskId: "test-task-id",
 		instanceId: "test-instance",
 		abort: false,
@@ -118,6 +119,32 @@ describe("presentAssistantMessage - turns ended by a content stop", () => {
 		expect(mockUseMcpToolHandle).not.toHaveBeenCalled()
 		expect(task.userMessageContent[0]).toMatchObject({ tool_use_id: "tooluse_mcp", is_error: true })
 		expect(task.userMessageContent[0].content).toContain("refusal (reasoning_extraction)")
+	})
+
+	it.each([
+		["execute_command", executeCommandBlock, mockExecuteCommandHandle],
+		[
+			"native MCP",
+			{
+				type: "mcp_tool_use",
+				id: "tooluse_filtered",
+				name: "mcp_server_tool",
+				serverName: "server",
+				toolName: "tool",
+				arguments: {},
+				partial: false,
+			},
+			mockUseMcpToolHandle,
+		],
+	])("does not run a %s call the user stopped before it ran", async (_name, block, handle) => {
+		const task = makeTask(undefined, block, true)
+
+		await presentAssistantMessage(task as never, snapshot)
+
+		expect(handle).not.toHaveBeenCalled()
+		expect(task.userMessageContent).toHaveLength(1)
+		expect(task.userMessageContent[0]).toMatchObject({ tool_use_id: "tooluse_filtered", is_error: true })
+		expect(task.userMessageContent[0].content).toContain("The user stopped your response before this")
 	})
 
 	it("runs the tool call normally when the turn ended without a content stop", async () => {

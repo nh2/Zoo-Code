@@ -5,9 +5,10 @@ import { markToolRejected } from "../task/toolExecutionContext"
 import type { McpHub } from "../../services/mcp/McpHub"
 import { formatResponse } from "../prompts/responses"
 import { t } from "../../i18n"
-import type { ToolUse } from "../../shared/tools"
+import { MCP_RUN_IN_BACKGROUND_ARGUMENT, type ToolUse } from "../../shared/tools"
 import { toolNamesMatch } from "../../utils/mcp-name"
 import { findLast } from "../../shared/array"
+import { backgroundedToolResult } from "../task/requestActivity"
 
 import { BaseTool, ToolCallbacks } from "./BaseTool"
 import { ensureMcpServerAllowed } from "./mcpServerRestriction"
@@ -28,6 +29,43 @@ interface UseMcpToolParams {
  */
 export interface UseMcpToolCallbacks extends ToolCallbacks {
 	onValidated?: () => void
+}
+
+/**
+ * Removes Zoo's run-in-background argument from MCP call arguments,
+ * unless the tool's own schema declares an argument with that name.
+ */
+export function takeRunInBackgroundArgument(
+	args: Record<string, unknown> | undefined,
+	inputSchema: unknown,
+): { args: Record<string, unknown> | undefined; runInBackground: boolean } {
+	const properties = (inputSchema as { properties?: object } | undefined)?.properties ?? {}
+	if (
+		!args ||
+		!Object.hasOwn(args, MCP_RUN_IN_BACKGROUND_ARGUMENT) ||
+		Object.hasOwn(properties, MCP_RUN_IN_BACKGROUND_ARGUMENT)
+	) {
+		return { args, runInBackground: false }
+	}
+	const { [MCP_RUN_IN_BACKGROUND_ARGUMENT]: flag, ...rest } = args
+	return { args: rest, runInBackground: flag === true || flag === "true" }
+}
+
+/** Hides Zoo's run-in-background argument in streamed argument JSON. */
+function hideRunInBackgroundArgument(argumentsText: string | undefined): string | undefined {
+	if (!argumentsText?.includes(MCP_RUN_IN_BACKGROUND_ARGUMENT)) {
+		return argumentsText
+	}
+	try {
+		const value: unknown = JSON.parse(argumentsText)
+		if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+			const { [MCP_RUN_IN_BACKGROUND_ARGUMENT]: _hidden, ...rest } = value as Record<string, unknown>
+			return JSON.stringify(rest)
+		}
+	} catch {
+		// Not complete JSON yet; shown as it is.
+	}
+	return argumentsText
 }
 
 type ValidationResult =
@@ -52,7 +90,7 @@ export class UseMcpToolTool extends BaseTool<"use_mcp_tool"> {
 				return
 			}
 
-			const { serverName, toolName, parsedArguments } = validation
+			const { serverName, toolName } = validation
 
 			// Validate that the tool exists on the server
 			const toolValidation = await this.validateToolExists(task, serverName, toolName, pushToolResult)
@@ -77,6 +115,10 @@ export class UseMcpToolTool extends BaseTool<"use_mcp_tool"> {
 			// Use the resolved tool name (original name from the server) for MCP calls
 			// This handles cases where models mangle hyphens to underscores
 			const resolvedToolName = toolValidation.resolvedToolName ?? toolName
+			const { args: parsedArguments, runInBackground } = takeRunInBackgroundArgument(
+				validation.parsedArguments,
+				toolValidation.inputSchema,
+			)
 
 			// Reset mistake count on successful validation
 			task.consecutiveMistakeCount = 0
@@ -90,7 +132,7 @@ export class UseMcpToolTool extends BaseTool<"use_mcp_tool"> {
 				type: "use_mcp_tool",
 				serverName,
 				toolName: resolvedToolName,
-				arguments: params.arguments ? JSON.stringify(params.arguments) : undefined,
+				arguments: parsedArguments ? JSON.stringify(parsedArguments) : undefined,
 			} satisfies ClineAskUseMcpServer)
 
 			const didApprove = await askApproval("use_mcp_server", completeMessage)
@@ -113,6 +155,7 @@ export class UseMcpToolTool extends BaseTool<"use_mcp_tool"> {
 				executionId,
 				pushToolResult,
 				toolCallId,
+				runInBackground,
 			)
 		} catch (error) {
 			await handleError("executing MCP tool", error as Error)
@@ -125,7 +168,7 @@ export class UseMcpToolTool extends BaseTool<"use_mcp_tool"> {
 			type: "use_mcp_tool",
 			serverName: params.server_name ?? "",
 			toolName: params.tool_name ?? "",
-			arguments: params.arguments,
+			arguments: hideRunInBackgroundArgument(params.arguments),
 		} satisfies ClineAskUseMcpServer)
 
 		await task.ask("use_mcp_server", partialMessage, true).catch(() => {})
@@ -190,7 +233,7 @@ export class UseMcpToolTool extends BaseTool<"use_mcp_tool"> {
 		serverName: string,
 		toolName: string,
 		pushToolResult: (content: string) => void,
-	): Promise<{ isValid: boolean; availableTools?: string[]; resolvedToolName?: string }> {
+	): Promise<{ isValid: boolean; availableTools?: string[]; resolvedToolName?: string; inputSchema?: unknown }> {
 		try {
 			// Get the MCP hub to access server information
 			const provider = task.providerRef.deref()
@@ -286,7 +329,12 @@ export class UseMcpToolTool extends BaseTool<"use_mcp_tool"> {
 			}
 
 			// Tool exists and is enabled - return the original tool name for use with the MCP server
-			return { isValid: true, availableTools: server.tools.map((t) => t.name), resolvedToolName: tool.name }
+			return {
+				isValid: true,
+				availableTools: server.tools.map((t) => t.name),
+				resolvedToolName: tool.name,
+				inputSchema: tool.inputSchema,
+			}
 		} catch (error) {
 			// If there's an error during validation, log it but don't block the tool execution
 			// The actual tool call might still fail with a proper error
@@ -351,6 +399,7 @@ export class UseMcpToolTool extends BaseTool<"use_mcp_tool"> {
 		executionId: string,
 		pushToolResult: (content: string | Array<any>) => void,
 		toolCallId: string,
+		runInBackground = false,
 	): Promise<void> {
 		await task.say("mcp_server_request_started")
 
@@ -374,22 +423,71 @@ export class UseMcpToolTool extends BaseTool<"use_mcp_tool"> {
 			return true
 		})
 
+		let backgroundJobId: string | undefined
+		let settled = false
+		let resolveBackgrounded: ((value: { jobId: string }) => void) | undefined
+		const backgrounded = new Promise<{ jobId: string }>((resolve) => {
+			resolveBackgrounded = resolve
+		})
+		const moveToBackground = (startedBy?: "model"): boolean => {
+			if (settled || abortController.signal.aborted || backgroundJobId) {
+				return false
+			}
+			backgroundJobId = task.backgroundJobs.start({
+				kind: "mcp",
+				title: `${serverName}/${toolName}`,
+				executionId,
+				cancel: () => abortController.abort(),
+				arguments: JSON.stringify(parsedArguments ?? {}, null, 2),
+				serverName,
+				toolName,
+				...(startedBy ? { startedBy } : {}),
+			}).id
+			resolveBackgrounded?.({ jobId: backgroundJobId })
+			return true
+		}
+		task.backgroundableExecutions.set(executionId, () => moveToBackground())
+		if (runInBackground) {
+			moveToBackground("model")
+		}
+
 		// Unspecified source: McpHub prefers a project server over a global one with the same name.
 		const serverSource: "global" | "project" | undefined = undefined
 
-		let toolResult: Awaited<ReturnType<McpHub["callTool"]>> | undefined
-		try {
-			toolResult = await task.providerRef
+		const call = Promise.resolve(
+			task.providerRef
 				.deref()
 				?.getMcpHub()
-				?.callTool(serverName, toolName, parsedArguments, serverSource, abortController.signal)
+				?.callTool(serverName, toolName, parsedArguments, serverSource, abortController.signal),
+		)
+
+		let toolResult: Awaited<ReturnType<McpHub["callTool"]>> | undefined
+		try {
+			const outcome = await Promise.race([call.then((result) => ({ result })), backgrounded])
+			if ("jobId" in outcome) {
+				const { jobId } = outcome
+				this.finishInBackground(task, executionId, jobId, call, abortController)
+				const job = task.backgroundJobs.list().find((j) => j.id === jobId)
+				pushToolResult(
+					job
+						? backgroundedToolResult(job)
+						: `The user moved this MCP tool call to the background (job ID: ${jobId}).`,
+				)
+				return
+			}
+			toolResult = outcome.result
 		} catch (error) {
 			if (!abortController.signal.aborted) {
 				throw error
 			}
 		} finally {
-			task.mcpExecutionAbortControllers.delete(executionId)
+			settled = true
+			task.backgroundableExecutions.delete(executionId)
 			task.reasonCancellableExecutions.delete(executionId)
+			// A background call stays abortable from its chat row until it finishes.
+			if (backgroundJobId === undefined) {
+				task.mcpExecutionAbortControllers.delete(executionId)
+			}
 		}
 
 		// A result that settled in the same tick as the abort still counts as
@@ -414,6 +512,47 @@ export class UseMcpToolTool extends BaseTool<"use_mcp_tool"> {
 			return
 		}
 
+		const { toolResultPretty, images } = await this.reportToolResult(task, executionId, toolResult)
+
+		await task.say("mcp_server_response", toolResultPretty, images)
+		pushToolResult(formatResponse.toolResult(toolResultPretty, images))
+	}
+
+	private finishInBackground(
+		task: Task,
+		executionId: string,
+		jobId: string,
+		call: Promise<Awaited<ReturnType<McpHub["callTool"]>> | undefined>,
+		abortController: AbortController,
+	): void {
+		void (async () => {
+			let text: string
+			let images: string[] = []
+			try {
+				const reported = await this.reportToolResult(task, executionId, await call)
+				text = reported.toolResultPretty
+				images = reported.images
+			} catch (error) {
+				const message = abortController.signal.aborted
+					? "Aborted by user"
+					: error instanceof Error
+						? error.message
+						: String(error)
+				await this.sendExecutionStatus(task, { executionId, status: "error", error: message })
+				text = `The MCP tool call failed: ${message}`
+			} finally {
+				task.mcpExecutionAbortControllers.delete(executionId)
+			}
+			task.backgroundJobs.complete(jobId, { text, images, cancelled: abortController.signal.aborted })
+		})()
+	}
+
+	/** Posts the final execution status of a finished call and returns its result for the model. */
+	private async reportToolResult(
+		task: Task,
+		executionId: string,
+		toolResult: Awaited<ReturnType<McpHub["callTool"]>> | undefined,
+	): Promise<{ toolResultPretty: string; images: string[] }> {
 		let toolResultPretty = "(No response)"
 		let images: string[] = []
 
@@ -449,8 +588,7 @@ export class UseMcpToolTool extends BaseTool<"use_mcp_tool"> {
 			})
 		}
 
-		await task.say("mcp_server_response", toolResultPretty, images)
-		pushToolResult(formatResponse.toolResult(toolResultPretty, images))
+		return { toolResultPretty, images }
 	}
 }
 

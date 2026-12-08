@@ -617,6 +617,7 @@ export const webviewMessageHandler = async (
 			provider.resetClineMessagesSync(message.acceptsClineMessagesPatch === true)
 			provider.setWebviewAcceptsCompressedClineMessages(message.acceptsCompressedClineMessages === true)
 			await provider.postStateToWebview()
+			provider.getCurrentTask()?.postTaskActivity(true)
 			void provider.workspaceTracker
 				?.initializeFilePaths()
 				.catch((err) => provider.log(`Workspace initialization error: ${err}`)) // Don't await.
@@ -964,6 +965,19 @@ export const webviewMessageHandler = async (
 			if (message.terminalOperation) {
 				await provider.getCurrentTask()?.handleTerminalOperation(message.terminalOperation)
 			}
+			break
+		case "backgroundExecution":
+			if (message.executionId) {
+				provider.getCurrentTask()?.backgroundExecution(message.executionId)
+			}
+			break
+		case "cancelBackgroundJob":
+			if (message.backgroundJobId) {
+				provider.getCurrentTask()?.cancelBackgroundJob(message.backgroundJobId)
+			}
+			break
+		case "interruptResponse":
+			provider.getCurrentTask()?.interruptResponse()
 			break
 		case "abortMcpExecution":
 			if (message.executionId) {

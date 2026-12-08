@@ -141,6 +141,7 @@ export function isNonBlockingAsk(ask: ClineAsk): ask is NonBlockingAsk {
  * - `codebase_search_result`: Results from searching the codebase
  * - `too_many_tools_warning`: Warning that too many MCP tools are enabled, which may confuse the LLM
  * - `ignored_disabled_tools_warning`: Warning that a `disabledTools` entry names a protocol tool, which user settings cannot disable
+ * - `background_job_result`: Result of a command or MCP call that the user moved to the background
  */
 export const clineSays = [
 	"error",
@@ -174,6 +175,7 @@ export const clineSays = [
 	"too_many_tools_warning",
 	"ignored_disabled_tools_warning",
 	"tool",
+	"background_job_result",
 ] as const
 
 export const clineSaySchema = z.enum(clineSays)

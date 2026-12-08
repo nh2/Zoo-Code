@@ -22,6 +22,7 @@ import type { SkillMetadata } from "./skills.js"
 import type { RuleMetadata } from "./rules.js"
 import type { TelemetrySetting } from "./telemetry.js"
 import type { WorktreeIncludeStatus } from "./worktree.js"
+import type { TaskActivity } from "./task-activity.js"
 
 /** Provider lookups the extension host runs for the webview, keeping provider origins out of the CSP. */
 export type ProviderInfoKind = keyof ProviderInfoResultMap
@@ -145,7 +146,10 @@ export interface ExtensionMessage {
 		| "themeFixtureProbeRequest"
 		| "diagnosticsRequest"
 		| "taskConversationSearchResults"
+		| "taskActivity"
 	text?: string
+	/** For taskActivity */
+	taskActivity?: TaskActivity
 	/** For taskConversationSearchResults; correlated via `requestId` */
 	taskConversationMatches?: TaskConversationMatch[]
 	/** For fileContent: { path, content, error? } */
@@ -605,6 +609,9 @@ export interface WebviewMessage {
 		| "terminalOperation"
 		| "abortMcpExecution"
 		| "cancelExecutionWithReason"
+		| "backgroundExecution"
+		| "cancelBackgroundJob"
+		| "interruptResponse"
 		| "clearTask"
 		| "didShowAnnouncement"
 		| "selectImages"
@@ -849,7 +856,8 @@ export interface WebviewMessage {
 	diagnostics?: WebviewDiagnosticsSnapshot
 	ids?: string[]
 	terminalOperation?: "continue" | "abort"
-	executionId?: string // For abortMcpExecution and cancelExecutionWithReason
+	executionId?: string // For abortMcpExecution, cancelExecutionWithReason and backgroundExecution
+	backgroundJobId?: string // For cancelBackgroundJob
 	messageTs?: number
 	timestamp?: number // For webviewHeartbeat
 	messageId?: string
@@ -995,6 +1003,7 @@ export interface ClineSayTool {
 		| "codebaseSearch"
 		| "readFile"
 		| "readCommandOutput"
+		| "backgroundJob"
 		| "listFilesTopLevel"
 		| "listFilesRecursive"
 		| "searchFiles"
@@ -1007,6 +1016,10 @@ export interface ClineSayTool {
 		| "updateTodoList"
 		| "skill"
 	path?: string
+	// For backgroundJob
+	jobId?: string
+	action?: "output" | "wait" | "stop"
+	jobTitle?: string
 	// For readCommandOutput
 	readStart?: number
 	readEnd?: number

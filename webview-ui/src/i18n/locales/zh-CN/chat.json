@@ -539,5 +539,40 @@
 	},
 	"diffView": {
 		"hiddenLines_other": "已隐藏 {{count}} 行"
+	},
+	"taskActivity": {
+		"phase": {
+			"preparing": "正在准备请求",
+			"waiting": "正在等待模型",
+			"thinking": "思考中",
+			"writing": "编写中",
+			"toolCall": "正在编写工具调用",
+			"toolCallNamed": "正在编写 {{tool}}"
+		},
+		"tokens": "{{tokens}} tokens",
+		"stop": "停止",
+		"stopTooltip": "停止此回复。尚未开始的工具调用不会运行。后台任务继续运行，Zoo 会等到其中一个完成或你发送消息。",
+		"waitingForJobOrMessage": "正在等待后台任务完成或你的消息",
+		"waitingForMessage": "正在等待你的消息",
+		"backgroundJobs": "后台运行中：{{count}}",
+		"showDetails": "显示详细信息",
+		"hideDetails": "隐藏详细信息",
+		"showInChat": "在聊天中显示",
+		"workingDirectory": "工作目录：{{cwd}}",
+		"background": "后台",
+		"backgroundTooltip": "移到后台。完成后模型会收到结果。在此之前，Zoo 会等待后台任务完成或你的消息。",
+		"inBackground": "后台运行",
+		"result": {
+			"command": "后台命令已完成",
+			"mcp": "后台 MCP 调用已完成",
+			"cancelled": "后台任务已取消",
+			"reason": "原因：{{reason}}",
+			"stopped": "Zoo 已停止后台任务"
+		}
+	},
+	"backgroundJobTool": {
+		"output": "读取后台任务 {{id}} 的新输出",
+		"wait": "等待后台任务 {{id}}",
+		"stop": "停止后台任务 {{id}}"
 	}
 }

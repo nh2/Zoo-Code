@@ -1,8 +1,9 @@
 // npx vitest core/tools/__tests__/useMcpToolTool.spec.ts
 
-import { useMcpToolTool } from "../UseMcpToolTool"
+import { takeRunInBackgroundArgument, useMcpToolTool } from "../UseMcpToolTool"
 import { Task } from "../../task/Task"
 import { ToolUse, AskApproval, HandleError, PushToolResult } from "../../../shared/tools"
+import { BackgroundJobs } from "../../task/BackgroundJobs"
 
 // Mock dependencies
 vi.mock("../../prompts/responses", () => ({
@@ -74,6 +75,8 @@ describe("useMcpToolTool", () => {
 			providerRef: mockProviderRef,
 			mcpExecutionAbortControllers: new Map(),
 			reasonCancellableExecutions: new Map(),
+			backgroundableExecutions: new Map(),
+			backgroundJobs: new BackgroundJobs(),
 			activeToolContexts: new Map(),
 		}
 	})
@@ -1113,6 +1116,138 @@ describe("useMcpToolTool", () => {
 			expect(mockTask.didRejectTool).toBeUndefined()
 		})
 
+		it("moves a running call to the background and reports its result when it finishes", async () => {
+			const { callToolMock } = setupHangingCallTool()
+			let resolveCall!: (value: unknown) => void
+			callToolMock.mockImplementationOnce(() => new Promise((resolve) => (resolveCall = resolve)))
+
+			const run = useMcpToolTool.handle(mockTask as Task, block, callbacks())
+			await vi.waitFor(() => expect(mockTask.backgroundableExecutions!.has("123456789")).toBe(true))
+
+			expect(mockTask.backgroundableExecutions!.get("123456789")!()).toBe(true)
+			await run
+
+			expect(mockPushToolResult).toHaveBeenCalledWith(
+				expect.stringContaining(
+					"moved this MCP tool call `test_server/test_tool` to the background (job ID: bg-1)",
+				),
+			)
+			expect(mockTask.backgroundableExecutions!.size).toBe(0)
+			expect(mockTask.backgroundJobs!.list()).toMatchObject([{ title: "test_server/test_tool", arguments: "{}" }])
+			// The chat row can still abort it.
+			expect(mockTask.mcpExecutionAbortControllers!.has("123456789")).toBe(true)
+
+			resolveCall({ content: [{ type: "text", text: "late result" }] })
+			await vi.waitFor(() => expect(mockTask.backgroundJobs!.list()).toEqual([]))
+
+			expect(mockTask.backgroundJobs!.takeUndelivered()).toMatchObject([
+				{ text: "late result", images: [], cancelled: false },
+			])
+			expect(mockTask.mcpExecutionAbortControllers!.size).toBe(0)
+			expect(mockTask.say).not.toHaveBeenCalledWith("mcp_server_response", expect.anything(), expect.anything())
+		})
+
+		it("reports a cancelled background call", async () => {
+			setupHangingCallTool()
+
+			const run = useMcpToolTool.handle(mockTask as Task, block, callbacks())
+			await vi.waitFor(() => expect(mockTask.backgroundableExecutions!.has("123456789")).toBe(true))
+			mockTask.backgroundableExecutions!.get("123456789")!()
+			await run
+
+			expect(mockTask.backgroundJobs!.cancel("bg-1")).toBe(true)
+			await vi.waitFor(() => expect(mockTask.backgroundJobs!.list()).toEqual([]))
+
+			expect(mockTask.backgroundJobs!.takeUndelivered()).toMatchObject([
+				{ text: "The MCP tool call failed: Aborted by user", cancelled: true },
+			])
+		})
+
+		it("cannot move a call to the background once it finished", async () => {
+			const { callToolMock } = setupHangingCallTool()
+			let background: (() => boolean) | undefined
+			callToolMock.mockImplementationOnce(async () => {
+				background = mockTask.backgroundableExecutions!.get("123456789")
+				return { content: [{ type: "text", text: "done" }] }
+			})
+
+			await useMcpToolTool.handle(mockTask as Task, block, callbacks())
+
+			expect(background?.()).toBe(false)
+			expect(mockPushToolResult).toHaveBeenCalledWith("Tool result: done")
+			expect(mockTask.backgroundJobs!.list()).toEqual([])
+		})
+
+		describe("when the model asks to run in the background", () => {
+			const backgroundBlock = (args: Record<string, unknown>): ToolUse<"use_mcp_tool"> => ({
+				...block,
+				params: { ...block.params, arguments: JSON.stringify(args) },
+				nativeArgs: { server_name: "test_server", tool_name: "test_tool", arguments: args },
+			})
+
+			it("starts the call in the background and hides the argument from the server and the user", async () => {
+				const { callToolMock } = setupHangingCallTool()
+
+				await useMcpToolTool.handle(
+					mockTask as Task,
+					backgroundBlock({ q: 1, zoo_run_in_background: true }),
+					callbacks(),
+				)
+
+				expect(callToolMock).toHaveBeenCalledWith(
+					"test_server",
+					"test_tool",
+					{ q: 1 },
+					undefined,
+					expect.any(AbortSignal),
+				)
+				expect(mockAskApproval).toHaveBeenCalledWith("use_mcp_server", expect.stringContaining('"{\\"q\\":1}"'))
+				expect(mockPushToolResult).toHaveBeenCalledWith(
+					expect.stringContaining("runs in the background, as you asked (job ID: bg-1)"),
+				)
+				expect(mockTask.backgroundJobs!.list()).toMatchObject([
+					{ startedBy: "model", arguments: '{\n  "q": 1\n}' },
+				])
+			})
+
+			it("passes the argument on when the tool itself declares it", async () => {
+				const { callToolMock } = setupHangingCallTool()
+				callToolMock.mockResolvedValueOnce({ content: [{ type: "text", text: "done" }] })
+				const hub = mockProviderRef.deref().getMcpHub()
+				hub.getAllServers.mockReturnValue([
+					{
+						name: "test_server",
+						tools: [
+							{
+								name: "test_tool",
+								inputSchema: {
+									type: "object",
+									properties: { zoo_run_in_background: { type: "boolean" } },
+								},
+							},
+						],
+					},
+				])
+				mockProviderRef.deref.mockReturnValue({ ...mockProviderRef.deref(), getMcpHub: () => hub })
+
+				await useMcpToolTool.handle(
+					mockTask as Task,
+					backgroundBlock({ zoo_run_in_background: true }),
+					callbacks(),
+				)
+
+				expect(callToolMock).toHaveBeenCalledWith(
+					"test_server",
+					"test_tool",
+					{ zoo_run_in_background: true },
+					undefined,
+					expect.any(AbortSignal),
+				)
+				expect(mockPushToolResult).toHaveBeenCalledWith("Tool result: done")
+				expect(mockTask.backgroundJobs!.list()).toEqual([])
+			})
+		})
+
 		it("still routes non-abort failures to handleError and unregisters the controller", async () => {
 			const { callToolMock } = setupHangingCallTool()
 			callToolMock.mockRejectedValueOnce(new Error("boom"))
@@ -1127,5 +1262,20 @@ describe("useMcpToolTool", () => {
 			expect(mockHandleError).toHaveBeenCalledWith("executing MCP tool", expect.any(Error))
 			expect(mockTask.mcpExecutionAbortControllers!.size).toBe(0)
 		})
+	})
+})
+
+describe("takeRunInBackgroundArgument", () => {
+	it.each([
+		["true", { a: 1, zoo_run_in_background: true }, { a: 1 }, true],
+		["the string true", { zoo_run_in_background: "true" }, {}, true],
+		["false", { a: 1, zoo_run_in_background: false }, { a: 1 }, false],
+		["absent", { a: 1 }, { a: 1 }, false],
+	])("handles a flag that is %s", (_name, args, rest, runInBackground) => {
+		expect(takeRunInBackgroundArgument(args, { properties: { a: {} } })).toEqual({ args: rest, runInBackground })
+	})
+
+	it("leaves no arguments alone", () => {
+		expect(takeRunInBackgroundArgument(undefined, undefined)).toEqual({ args: undefined, runInBackground: false })
 	})
 })

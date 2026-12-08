@@ -54,6 +54,7 @@ import { InstructionRefreshWarningRow } from "./InstructionRefreshWarningRow"
 import CodebaseSearchResultsDisplay from "./CodebaseSearchResultsDisplay"
 import { appendImages } from "@src/utils/imageUtils"
 import { McpExecution } from "./McpExecution"
+import { BackgroundJobResultRow } from "./BackgroundJobResultRow"
 import { ChatTextArea } from "./ChatTextArea"
 import { MAX_IMAGES_PER_MESSAGE } from "./constants"
 import { useSelectedModel } from "../ui/hooks/useSelectedModel"
@@ -76,6 +77,9 @@ import {
 	ArrowRight,
 	Check,
 	OctagonX,
+	Hourglass,
+	CircleStop,
+	ScrollText,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { PathTooltip } from "../ui/PathTooltip"
@@ -1592,6 +1596,21 @@ export const ChatRowContent = ({
 								</>
 							)
 						}
+						case "backgroundJob": {
+							const action = sayTool.action ?? "output"
+							const Icon = action === "wait" ? Hourglass : action === "stop" ? CircleStop : ScrollText
+							return (
+								<div
+									className="flex items-center gap-2.5 mb-2.5 break-words"
+									data-testid="background-job-tool">
+									<Icon className="w-4 shrink-0" />
+									<span className="font-bold">
+										{t(`chat:backgroundJobTool.${action}`, { id: sayTool.jobId ?? "" })}
+									</span>
+									{sayTool.jobTitle && <code className="truncate min-w-0">{sayTool.jobTitle}</code>}
+								</div>
+							)
+						}
 						case "readCommandOutput": {
 							const formatBytes = (bytes: number) => {
 								if (bytes < 1024) return `${bytes} B`
@@ -1678,6 +1697,8 @@ export const ChatRowContent = ({
 						/>
 					)
 				}
+				case "background_job_result":
+					return <BackgroundJobResultRow text={message.text} />
 				case "ignored_disabled_tools_warning": {
 					const ignoredData = safeJsonParse<{ ignoredTools: unknown }>(message.text || "{}")
 					const ignoredTools = ignoredData?.ignoredTools

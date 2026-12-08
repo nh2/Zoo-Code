@@ -23,6 +23,8 @@ import { Button, StandardTooltip } from "@src/components/ui"
 import CodeBlock from "@src/components/common/CodeBlock"
 
 import { AbortButtonWithReason, CancelTooLateNotice } from "./CancelWithReason"
+import { BackgroundBadge, BackgroundButton } from "./BackgroundButton"
+import { useBackgroundJob } from "./hooks/useTaskActivity"
 import { CommandPatternSelector } from "./CommandPatternSelector"
 import { TerminalOutput } from "./TerminalOutput"
 
@@ -70,6 +72,7 @@ export const CommandExecution = ({ executionId, text, icon, title, isDenied = fa
 	// task message (this is the case for completed commands) or from the
 	// streaming output (this is the case for running commands).
 	const output = streamingOutput || parsedOutput
+	const backgroundJob = useBackgroundJob(executionId)
 
 	// Extract command patterns from the actual command that was executed
 	const commandPatterns = useMemo<CommandPattern[]>(() => {
@@ -226,13 +229,16 @@ export const CommandExecution = ({ executionId, text, icon, title, isDenied = fa
 										{t("chat:commandExecution.pid", { pid: status.pid })}
 									</div>
 								)}
+								{backgroundJob ? <BackgroundBadge /> : <BackgroundButton executionId={executionId} />}
 								<AbortButtonWithReason
 									executionId={executionId}
 									onAbort={() =>
-										vscode.postMessage({
-											type: "terminalOperation",
-											terminalOperation: "abort",
-										})
+										// A background command is no longer the task's terminal process.
+										vscode.postMessage(
+											backgroundJob
+												? { type: "cancelBackgroundJob", backgroundJobId: backgroundJob.id }
+												: { type: "terminalOperation", terminalOperation: "abort" },
+										)
 									}
 								/>
 							</div>

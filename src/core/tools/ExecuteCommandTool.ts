@@ -36,6 +36,7 @@ import { OutputInterceptor } from "../../integrations/terminal/OutputInterceptor
 import { Package } from "../../shared/package"
 import { t } from "../../i18n"
 import { getTaskDirectoryPath } from "../../utils/storage"
+import { backgroundedToolResult } from "../task/requestActivity"
 import { BaseTool, ToolCallbacks } from "./BaseTool"
 
 export { ShellIntegrationError } from "../../integrations/terminal/types"
@@ -59,6 +60,7 @@ interface ExecuteCommandParams {
 	cwd?: string
 	timeout?: number | null
 	allow_repeat?: boolean
+	background?: boolean
 }
 
 function resolveCommandWorkingDirectory(taskCwd: string, customCwd: string | undefined): string {
@@ -151,7 +153,13 @@ export class ExecuteCommandTool extends BaseTool<"execute_command"> {
 	readonly name = "execute_command" as const
 
 	async execute(params: ExecuteCommandParams, task: Task, callbacks: ToolCallbacks): Promise<void> {
-		const { command, cwd: customCwd, timeout: timeoutSeconds, allow_repeat: allowRepeat } = params
+		const {
+			command,
+			cwd: customCwd,
+			timeout: timeoutSeconds,
+			allow_repeat: allowRepeat,
+			background: startInBackground,
+		} = params
 		const { handleError, askApproval, toolCallId } = callbacks
 		let pushToolResult = callbacks.pushToolResult
 
@@ -386,6 +394,7 @@ export class ExecuteCommandTool extends BaseTool<"execute_command"> {
 				commandExecutionTimeout,
 				agentTimeout,
 				toolCallId,
+				startInBackground: startInBackground === true,
 			}
 
 			try {
@@ -450,6 +459,8 @@ export type ExecuteCommandOptions = {
 	commandExecutionTimeout?: number
 	agentTimeout?: number
 	toolCallId: string
+	/** Moves the command to the background as soon as it starts, as the model asked. */
+	startInBackground?: boolean
 }
 
 export async function executeCommandInTerminal(
@@ -462,6 +473,7 @@ export async function executeCommandInTerminal(
 		commandExecutionTimeout = 0,
 		agentTimeout = 0,
 		toolCallId,
+		startInBackground = false,
 	}: ExecuteCommandOptions,
 ): Promise<[boolean, ToolResponse]> {
 	// Convert milliseconds back to seconds for display purposes.
@@ -519,6 +531,17 @@ export async function executeCommandInTerminal(
 	}
 
 	let accumulatedOutput = ""
+	// Counts all output, also what the trim below drops, so a reader can resume where it stopped.
+	let totalOutputLength = 0
+	let readOutputUpTo = 0
+	const readNewOutput = (): string => {
+		const keptFrom = totalOutputLength - accumulatedOutput.length
+		const start = Math.max(readOutputUpTo, keptFrom)
+		const skipped = start - readOutputUpTo
+		readOutputUpTo = totalOutputLength
+		const text = Terminal.compressTerminalOutput(accumulatedOutput.slice(start - keptFrom))
+		return skipped > 0 ? `[${skipped} earlier characters are no longer available]\n${text}` : text
+	}
 	// Bound accumulated output buffer size to prevent unbounded memory growth for long-running commands.
 	// The interceptor preserves full output; this buffer is only for UI display (100KB limit).
 	const maxAccumulatedOutputSize = 100_000
@@ -528,9 +551,11 @@ export async function executeCommandInTerminal(
 	let lastCommandOutputEmitAt = 0
 	let pendingCommandOutputEmitTimer: NodeJS.Timeout | undefined
 	let commandOutputSayChain: Promise<void> = Promise.resolve()
+	// Once backgrounded, the chat has moved on; output reaches the row through status messages only.
+	let chatOutputDetached = false
 
 	const queueCommandOutputMessage = (text: string, partial: boolean, force = false): Promise<void> => {
-		if (!force && text === lastQueuedCommandOutput) {
+		if (chatOutputDetached || (!force && text === lastQueuedCommandOutput)) {
 			return commandOutputSayChain
 		}
 
@@ -581,6 +606,7 @@ export async function executeCommandInTerminal(
 	const callbacks: RooTerminalCallbacks = {
 		onLine: async (lines: string) => {
 			accumulatedOutput += lines
+			totalOutputLength += lines.length
 
 			// Trim accumulated output to prevent unbounded memory growth
 			if (accumulatedOutput.length > maxAccumulatedOutputSize) {
@@ -682,6 +708,38 @@ export async function executeCommandInTerminal(
 		return [true, formatResponse.toolCancelledByUser(userCancelReason, output)]
 	}
 
+	let backgroundJobId: string | undefined
+	let backgroundJobCancelled = false
+	let resolveBackgrounded: (() => void) | undefined
+	const backgrounded = new Promise<void>((resolve) => {
+		resolveBackgrounded = resolve
+	})
+	const moveToBackground = (startedBy?: "model"): boolean => {
+		if (completed || exitDetails || runInBackground || userCancelReason !== undefined || backgroundJobId) {
+			return false
+		}
+		const job = task.backgroundJobs.start({
+			kind: "command",
+			title: command,
+			executionId,
+			cancel: () => {
+				backgroundJobCancelled = true
+				process.abort()
+			},
+			resource: process,
+			readOutput: readNewOutput,
+			cwd: workingDir.toPosix(),
+			...(startedBy ? { startedBy } : {}),
+		})
+		backgroundJobId = job.id
+		resolveBackgrounded?.()
+		return true
+	}
+	task.backgroundableExecutions.set(executionId, () => moveToBackground())
+	if (startInBackground) {
+		moveToBackground("model")
+	}
+
 	// Dual-timeout logic:
 	// - Agent timeout: transitions the command to background (continues running)
 	// - User timeout: aborts the command (kills it)
@@ -692,7 +750,7 @@ export async function executeCommandInTerminal(
 	let isUserTimedOut = false
 
 	try {
-		const racers: Promise<void>[] = [process]
+		const racers: Promise<void>[] = [process, backgrounded]
 
 		// Agent timeout: transition to background (command keeps running)
 		if (agentTimeout > 0) {
@@ -740,6 +798,7 @@ export async function executeCommandInTerminal(
 		clearTimeout(pendingCommandOutputEmitTimer)
 		task.terminalProcesses.delete(toolCallId)
 		task.reasonCancellableExecutions.delete(executionId)
+		task.backgroundableExecutions.delete(executionId)
 	}
 
 	if (shellIntegrationError) {
@@ -753,6 +812,70 @@ export async function executeCommandInTerminal(
 	// grouping command_output messages despite any gaps anyways).
 	await delay(50)
 
+	const describeResult = (): string => {
+		if (completed || exitDetails) {
+			const currentWorkingDir = terminal.getCurrentWorkingDirectory().toPosix()
+
+			// Use persisted output format when output was truncated and spilled to disk
+			if (persistedResult?.truncated) {
+				return formatPersistedOutput(persistedResult, exitDetails, currentWorkingDir)
+			}
+
+			// Use inline format for small outputs (original behavior with exit status).
+			if (exitDetails === undefined) {
+				result += "<VSCE exitDetails == undefined: terminal output and command execution status is unknown.>"
+			} else if (!exitDetails.signalName && exitDetails.exitCode === undefined) {
+				result += "<VSCE exit code is undefined: terminal output and command execution status is unknown.>"
+			}
+
+			const exitStatus = formatExitStatus(exitDetails)
+
+			return `Command executed in terminal within working directory '${currentWorkingDir}'. ${exitStatus}\nOutput:\n${result}`
+		}
+		return [
+			`Command is still running in terminal ${workingDir ? ` from '${workingDir.toPosix()}'` : ""}.`,
+			result.length > 0 ? `Here's the output so far:\n${result}\n` : "\n",
+			"You will be updated on the terminal status and new output in the future.",
+		].join("\n")
+	}
+
+	if (backgroundJobId !== undefined && !completed) {
+		const jobId = backgroundJobId
+		clearTimeout(pendingCommandOutputEmitTimer)
+		const flush = latestCompressedOutput
+			? queueCommandOutputMessage(latestCompressedOutput, false, true)
+			: commandOutputSayChain
+		chatOutputDetached = true
+		await flush
+
+		void (async () => {
+			let text: string
+			try {
+				await process
+				// onCompleted can lag the process; a lost shell integration may never call it.
+				await Promise.race([onCompletedPromise, delay(5_000)])
+				text = describeResult()
+			} catch (error) {
+				text = `The command failed: ${error instanceof Error ? error.message : String(error)}`
+			}
+			task.backgroundJobs.complete(jobId, { text, cancelled: backgroundJobCancelled })
+		})()
+
+		const job = task.backgroundJobs.list().find((j) => j.id === jobId)
+		// This result carries the output so far, so the first read starts after it.
+		readOutputUpTo = totalOutputLength
+		return [
+			false,
+			job
+				? backgroundedToolResult(job, latestCompressedOutput)
+				: `The user moved this command to the background (job ID: ${jobId}).`,
+		]
+	}
+	if (backgroundJobId !== undefined) {
+		// It finished before it could move, so the tool result below carries its output.
+		task.backgroundJobs.finishWithoutResult(backgroundJobId)
+	}
+
 	// Wait for onCompleted callback to finish. onCompleted is async and sets
 	// `completed` and `persistedResult`; we must not read them until it resolves.
 	// Skip when returning a background result: the command is still running and
@@ -762,35 +885,7 @@ export async function executeCommandInTerminal(
 		await onCompletedPromise
 	}
 
-	if (completed || exitDetails) {
-		const currentWorkingDir = terminal.getCurrentWorkingDirectory().toPosix()
-
-		// Use persisted output format when output was truncated and spilled to disk
-		if (persistedResult?.truncated) {
-			return withUserCancellation(formatPersistedOutput(persistedResult, exitDetails, currentWorkingDir))
-		}
-
-		// Use inline format for small outputs (original behavior with exit status).
-		if (exitDetails === undefined) {
-			result += "<VSCE exitDetails == undefined: terminal output and command execution status is unknown.>"
-		} else if (!exitDetails.signalName && exitDetails.exitCode === undefined) {
-			result += "<VSCE exit code is undefined: terminal output and command execution status is unknown.>"
-		}
-
-		const exitStatus = formatExitStatus(exitDetails)
-
-		return withUserCancellation(
-			`Command executed in terminal within working directory '${currentWorkingDir}'. ${exitStatus}\nOutput:\n${result}`,
-		)
-	} else {
-		return withUserCancellation(
-			[
-				`Command is still running in terminal ${workingDir ? ` from '${workingDir.toPosix()}'` : ""}.`,
-				result.length > 0 ? `Here's the output so far:\n${result}\n` : "\n",
-				"You will be updated on the terminal status and new output in the future.",
-			].join("\n"),
-		)
-	}
+	return withUserCancellation(describeResult())
 }
 
 /**

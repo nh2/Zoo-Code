@@ -546,5 +546,40 @@
 	"diffView": {
 		"hiddenLines_one": "{{count}} ausgeblendete Zeile",
 		"hiddenLines_other": "{{count}} ausgeblendete Zeilen"
+	},
+	"taskActivity": {
+		"phase": {
+			"preparing": "Anfrage wird vorbereitet",
+			"waiting": "Warte auf das Modell",
+			"thinking": "Denkt nach",
+			"writing": "Schreibt",
+			"toolCall": "Schreibt einen Tool-Aufruf",
+			"toolCallNamed": "Schreibt {{tool}}"
+		},
+		"tokens": "{{tokens}} Tokens",
+		"stop": "Stopp",
+		"stopTooltip": "Diese Antwort stoppen. Noch nicht gestartete Tool-Aufrufe laufen nicht. Hintergrundjobs laufen weiter, und Zoo wartet, bis einer fertig ist oder du eine Nachricht sendest.",
+		"waitingForJobOrMessage": "Warte, bis ein Hintergrundjob fertig ist oder du eine Nachricht sendest",
+		"waitingForMessage": "Warte auf deine Nachricht",
+		"backgroundJobs": "Läuft im Hintergrund: {{count}}",
+		"showDetails": "Details anzeigen",
+		"hideDetails": "Details ausblenden",
+		"showInChat": "Im Chat anzeigen",
+		"workingDirectory": "Arbeitsverzeichnis: {{cwd}}",
+		"background": "Hintergrund",
+		"backgroundTooltip": "In den Hintergrund verschieben. Das Modell bekommt das Ergebnis, wenn er fertig ist. Bis dahin wartet Zoo, bis ein Hintergrundjob fertig ist oder du eine Nachricht sendest.",
+		"inBackground": "Im Hintergrund",
+		"result": {
+			"command": "Hintergrundbefehl fertig",
+			"mcp": "MCP-Aufruf im Hintergrund fertig",
+			"cancelled": "Hintergrundjob abgebrochen",
+			"reason": "Grund: {{reason}}",
+			"stopped": "Hintergrundjob von Zoo gestoppt"
+		}
+	},
+	"backgroundJobTool": {
+		"output": "Neue Ausgabe von Hintergrundjob {{id}} lesen",
+		"wait": "Auf Hintergrundjob {{id}} warten",
+		"stop": "Hintergrundjob {{id}} stoppen"
 	}
 }

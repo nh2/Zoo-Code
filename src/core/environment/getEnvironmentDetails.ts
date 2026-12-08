@@ -11,6 +11,7 @@ import { listFiles } from "../../services/glob/list-files"
 import { TerminalRegistry } from "../../integrations/terminal/TerminalRegistry"
 import { Terminal } from "../../integrations/terminal/Terminal"
 import { arePathsEqual } from "../../utils/path"
+import { formatBackgroundJobsSection } from "../task/requestActivity"
 import { formatResponse } from "../prompts/responses"
 import { getGitStatus } from "../../utils/git"
 
@@ -64,10 +65,11 @@ export async function getEnvironmentDetails(cline: Task, includeFileDetails: boo
 	}
 
 	// Get task-specific and background terminals.
+	// Commands the user moved to the background report their own result; reading their output here would take it from them.
 	const busyTerminals = [
 		...TerminalRegistry.getTerminals(true, cline.taskId),
 		...TerminalRegistry.getBackgroundTerminals(true),
-	]
+	].filter((terminal) => !cline.backgroundJobs?.hasResource(terminal.process))
 
 	const inactiveTerminals = [
 		...TerminalRegistry.getTerminals(false, cline.taskId),
@@ -92,6 +94,8 @@ export async function getEnvironmentDetails(cline: Task, includeFileDetails: boo
 	// Waiting for updated diagnostics lets terminal output be the most
 	// up-to-date possible.
 	let terminalDetails = ""
+
+	terminalDetails += formatBackgroundJobsSection(cline.backgroundJobs?.list() ?? [])
 
 	if (busyTerminals.length > 0) {
 		// Terminals are cool, let's retrieve their output.

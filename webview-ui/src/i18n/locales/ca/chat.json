@@ -554,5 +554,40 @@
 		"hiddenLines_one": "{{count}} línia oculta",
 		"hiddenLines_many": "{{count}} de línies ocultes",
 		"hiddenLines_other": "{{count}} línies ocultes"
+	},
+	"taskActivity": {
+		"phase": {
+			"preparing": "Preparant la sol·licitud",
+			"waiting": "Esperant el model",
+			"thinking": "Pensant",
+			"writing": "Escrivint",
+			"toolCall": "Escrivint una crida d'eina",
+			"toolCallNamed": "Escrivint {{tool}}"
+		},
+		"tokens": "{{tokens}} tokens",
+		"stop": "Atura",
+		"stopTooltip": "Atura aquesta resposta. Les crides d'eina que no han començat no s'executen. Les tasques en segon pla continuen, i Zoo espera fins que n'acabi una o enviïs un missatge.",
+		"waitingForJobOrMessage": "Esperant que acabi una tasca en segon pla o que enviïs un missatge",
+		"waitingForMessage": "Esperant el teu missatge",
+		"backgroundJobs": "En segon pla: {{count}}",
+		"showDetails": "Mostra els detalls",
+		"hideDetails": "Amaga els detalls",
+		"showInChat": "Mostra al xat",
+		"workingDirectory": "Directori de treball: {{cwd}}",
+		"background": "Segon pla",
+		"backgroundTooltip": "Mou-ho a segon pla. El model rep el resultat quan acabi. Fins llavors, Zoo espera que acabi una tasca en segon pla o que enviïs un missatge.",
+		"inBackground": "En segon pla",
+		"result": {
+			"command": "Ordre en segon pla acabada",
+			"mcp": "Crida MCP en segon pla acabada",
+			"cancelled": "Tasca en segon pla cancel·lada",
+			"reason": "Motiu: {{reason}}",
+			"stopped": "Zoo ha aturat la tasca en segon pla"
+		}
+	},
+	"backgroundJobTool": {
+		"output": "Llegeix la sortida nova de la tasca en segon pla {{id}}",
+		"wait": "Espera la tasca en segon pla {{id}}",
+		"stop": "Atura la tasca en segon pla {{id}}"
 	}
 }

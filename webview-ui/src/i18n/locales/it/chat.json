@@ -554,5 +554,40 @@
 		"hiddenLines_one": "{{count}} riga nascosta",
 		"hiddenLines_many": "{{count}} di righe nascoste",
 		"hiddenLines_other": "{{count}} righe nascoste"
+	},
+	"taskActivity": {
+		"phase": {
+			"preparing": "Preparazione della richiesta",
+			"waiting": "In attesa del modello",
+			"thinking": "Sta pensando",
+			"writing": "Sta scrivendo",
+			"toolCall": "Sta scrivendo una chiamata a strumento",
+			"toolCallNamed": "Sta scrivendo {{tool}}"
+		},
+		"tokens": "{{tokens}} token",
+		"stop": "Ferma",
+		"stopTooltip": "Ferma questa risposta. Le chiamate a strumenti non ancora avviate non vengono eseguite. I job in background continuano, e Zoo aspetta che uno finisca o che tu invii un messaggio.",
+		"waitingForJobOrMessage": "In attesa che finisca un job in background o del tuo messaggio",
+		"waitingForMessage": "In attesa del tuo messaggio",
+		"backgroundJobs": "In background: {{count}}",
+		"showDetails": "Mostra dettagli",
+		"hideDetails": "Nascondi dettagli",
+		"showInChat": "Mostra nella chat",
+		"workingDirectory": "Directory di lavoro: {{cwd}}",
+		"background": "Background",
+		"backgroundTooltip": "Sposta in background. Il modello riceve il risultato quando finisce. Fino ad allora, Zoo aspetta che finisca un job in background o il tuo messaggio.",
+		"inBackground": "In background",
+		"result": {
+			"command": "Comando in background terminato",
+			"mcp": "Chiamata MCP in background terminata",
+			"cancelled": "Job in background annullato",
+			"reason": "Motivo: {{reason}}",
+			"stopped": "Job in background fermato da Zoo"
+		}
+	},
+	"backgroundJobTool": {
+		"output": "Leggi il nuovo output del job in background {{id}}",
+		"wait": "Attendi il job in background {{id}}",
+		"stop": "Ferma il job in background {{id}}"
 	}
 }

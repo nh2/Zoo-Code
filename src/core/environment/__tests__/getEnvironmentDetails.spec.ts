@@ -19,6 +19,7 @@ import { RooIgnoreController } from "../../ignore/RooIgnoreController"
 import { formatResponse } from "../../prompts/responses"
 import { getGitStatus } from "../../../utils/git"
 import { Task } from "../../task/Task"
+import { BackgroundJobs } from "../../task/BackgroundJobs"
 
 vi.mock("vscode", () => ({
 	window: {
@@ -247,6 +248,36 @@ describe("getEnvironmentDetails", () => {
 		expect(vi.mocked(delay)).toHaveBeenCalledWith(300)
 
 		expect(vi.mocked(pWaitFor)).toHaveBeenCalled()
+	})
+
+	it("lists background jobs and leaves their terminal output to the job", async () => {
+		const backgroundProcess = {}
+		const backgroundJobs = new BackgroundJobs()
+		backgroundJobs.start({
+			kind: "command",
+			title: "npm run watch",
+			executionId: "exec-1",
+			cancel: vi.fn(),
+			resource: backgroundProcess,
+		})
+		Object.defineProperty(mockCline, "backgroundJobs", { value: backgroundJobs })
+		const backgroundTerminal = {
+			id: "terminal-bg",
+			process: backgroundProcess,
+			getLastCommand: vi.fn().mockReturnValue("npm run watch"),
+			getProcessesWithOutput: vi.fn().mockReturnValue([]),
+			getCurrentWorkingDirectory: vi.fn().mockReturnValue("/test/path"),
+		} as MockTerminal
+		;(TerminalRegistry.getTerminals as Mock).mockImplementation((busy: boolean) =>
+			busy ? [backgroundTerminal] : [],
+		)
+
+		const result = await getEnvironmentDetails(mockCline as Task)
+
+		expect(result).toContain("# Background Jobs")
+		expect(result).toContain("- bg-1: command `npm run watch`")
+		expect(result).not.toContain("# Actively Running Terminals")
+		expect(TerminalRegistry.getUnretrievedOutput).not.toHaveBeenCalled()
 	})
 
 	it("should include inactive terminals with output", async () => {

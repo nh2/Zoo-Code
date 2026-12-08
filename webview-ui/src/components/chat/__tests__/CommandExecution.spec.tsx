@@ -88,6 +88,42 @@ describe("CommandExecution", () => {
 		handler?.(new MessageEvent("message", { data }))
 	}
 
+	it("cancels the background job, not the terminal, when the command runs in the background", () => {
+		render(
+			<ExtensionStateWrapper>
+				<CommandExecution executionId="exec-1" text="sleep 100" />
+			</ExtensionStateWrapper>,
+		)
+		act(() => {
+			sendStatusMessage("exec-1", { status: "started", pid: 1, command: "sleep 100" })
+			window.dispatchEvent(
+				new MessageEvent("message", {
+					data: {
+						type: "taskActivity",
+						taskActivity: {
+							taskId: "t",
+							waitingForBackground: false,
+							backgroundJobs: [
+								{
+									id: "bg-3",
+									kind: "command",
+									title: "sleep 100",
+									executionId: "exec-1",
+									startedAt: 0,
+								},
+							],
+						},
+					},
+				}),
+			)
+		})
+
+		fireEvent.click(screen.getByTestId("abort-button"))
+
+		expect(vscode.postMessage).toHaveBeenCalledWith({ type: "cancelBackgroundJob", backgroundJobId: "bg-3" })
+		expect(vscode.postMessage).not.toHaveBeenCalledWith({ type: "terminalOperation", terminalOperation: "abort" })
+	})
+
 	it("should render command without output", () => {
 		render(
 			<ExtensionStateWrapper>

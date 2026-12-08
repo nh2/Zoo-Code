@@ -4,7 +4,11 @@ import type { McpServer, McpTool } from "@roo-code/types"
 
 import type { McpHub } from "../../../../../services/mcp/McpHub"
 
-import { getMcpServerTools } from "../mcp_server"
+import { MCP_RUN_IN_BACKGROUND_ARGUMENT } from "../../../../../shared/tools"
+import type { JsonSchema } from "../../../../../utils/json-schema"
+import { getMcpServerTools, withRunInBackgroundArgument } from "../mcp_server"
+
+const runInBackground = { [MCP_RUN_IN_BACKGROUND_ARGUMENT]: expect.objectContaining({ type: "boolean" }) }
 
 // Helper type to access function tools
 type FunctionTool = OpenAI.Chat.ChatCompletionTool & { type: "function" }
@@ -159,6 +163,7 @@ describe("getMcpServerTools", () => {
 			properties: {
 				requiredField: { type: "string" },
 				optionalField: { type: "number" },
+				...runInBackground,
 			},
 			additionalProperties: false,
 			required: ["requiredField"],
@@ -187,10 +192,34 @@ describe("getMcpServerTools", () => {
 			type: "object",
 			properties: {
 				optionalField: { type: "string" },
+				...runInBackground,
 			},
 			additionalProperties: false,
 		})
 		expect(getFunction(result[0]).parameters).not.toHaveProperty("required")
+	})
+
+	describe("withRunInBackgroundArgument", () => {
+		it.each<[string, JsonSchema]>([
+			["an object schema", { type: "object", properties: { a: { type: "string" } } }],
+			["a schema without a type", { properties: { a: { type: "string" } } }],
+			["a schema without properties", { type: "object" }],
+		])("offers the argument on %s, without making it required", (_name, schema) => {
+			const result = withRunInBackgroundArgument({ ...schema, required: [] })
+			expect(result.properties).toMatchObject(runInBackground)
+			expect(result.type).toBe("object")
+			expect(result.required).toEqual([])
+		})
+
+		it.each<[string, JsonSchema]>([
+			[
+				"the server declares the same name",
+				{ type: "object", properties: { [MCP_RUN_IN_BACKGROUND_ARGUMENT]: { type: "string" } } },
+			],
+			["the schema is not an object", { type: "string" }],
+		])("leaves the schema alone when %s", (_name, schema) => {
+			expect(withRunInBackgroundArgument(schema)).toBe(schema)
+		})
 	})
 	describe("allowedServers filtering", () => {
 		it("should return all tools when allowedServers is undefined", () => {

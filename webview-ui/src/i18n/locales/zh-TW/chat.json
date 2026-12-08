@@ -529,5 +529,40 @@
 	},
 	"diffView": {
 		"hiddenLines_other": "已隱藏 {{count}} 行"
+	},
+	"taskActivity": {
+		"phase": {
+			"preparing": "正在準備請求",
+			"waiting": "正在等待模型",
+			"thinking": "思考中",
+			"writing": "撰寫中",
+			"toolCall": "正在撰寫工具呼叫",
+			"toolCallNamed": "正在撰寫 {{tool}}"
+		},
+		"tokens": "{{tokens}} tokens",
+		"stop": "停止",
+		"stopTooltip": "停止此回應。尚未開始的工具呼叫不會執行。背景工作會繼續，Zoo 會等到其中一個完成或你傳送訊息。",
+		"waitingForJobOrMessage": "正在等待背景工作完成或你的訊息",
+		"waitingForMessage": "正在等待你的訊息",
+		"backgroundJobs": "背景執行中：{{count}}",
+		"showDetails": "顯示詳細資訊",
+		"hideDetails": "隱藏詳細資訊",
+		"showInChat": "在聊天中顯示",
+		"workingDirectory": "工作目錄：{{cwd}}",
+		"background": "背景",
+		"backgroundTooltip": "移到背景。完成後模型會收到結果。在此之前，Zoo 會等待背景工作完成或你的訊息。",
+		"inBackground": "背景執行",
+		"result": {
+			"command": "背景命令已完成",
+			"mcp": "背景 MCP 呼叫已完成",
+			"cancelled": "背景工作已取消",
+			"reason": "原因：{{reason}}",
+			"stopped": "Zoo 已停止背景工作"
+		}
+	},
+	"backgroundJobTool": {
+		"output": "讀取背景工作 {{id}} 的新輸出",
+		"wait": "等待背景工作 {{id}}",
+		"stop": "停止背景工作 {{id}}"
 	}
 }
