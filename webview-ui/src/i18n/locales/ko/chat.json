@@ -290,7 +290,14 @@
 		"goToSubtask": "작업 보기"
 	},
 	"questions": {
-		"hasQuestion": "Zoo에게 질문이 있습니다"
+		"hasQuestion": "Zoo에게 질문이 있습니다",
+		"hasQuestions": "Zoo에게 질문이 있습니다"
+	},
+	"multipleQuestions": {
+		"tab": "질문 {{number}}",
+		"otherAnswer": "다른 답변…",
+		"answered": "{{total}}개 중 {{count}}개 답변함",
+		"submit": "답변 보내기"
 	},
 	"taskCompleted": "작업 완료",
 	"modelResponseIncomplete": "모델 응답 불완전",

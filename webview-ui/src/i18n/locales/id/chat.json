@@ -344,7 +344,14 @@
 		"goToSubtask": "Lihat tugas"
 	},
 	"questions": {
-		"hasQuestion": "Zoo punya pertanyaan"
+		"hasQuestion": "Zoo punya pertanyaan",
+		"hasQuestions": "Zoo punya beberapa pertanyaan"
+	},
+	"multipleQuestions": {
+		"tab": "Pertanyaan {{number}}",
+		"otherAnswer": "Jawaban lain…",
+		"answered": "{{count}} dari {{total}} dijawab",
+		"submit": "Kirim jawaban"
 	},
 	"taskCompleted": "Tugas Selesai",
 	"error": "Error",

@@ -290,7 +290,14 @@
 		"goToSubtask": "タスクを表示"
 	},
 	"questions": {
-		"hasQuestion": "Zooは質問があります"
+		"hasQuestion": "Zooは質問があります",
+		"hasQuestions": "Zooから質問があります"
+	},
+	"multipleQuestions": {
+		"tab": "質問 {{number}}",
+		"otherAnswer": "別の回答…",
+		"answered": "{{total}} 件中 {{count}} 件回答済み",
+		"submit": "回答を送信"
 	},
 	"taskCompleted": "タスク完了",
 	"modelResponseIncomplete": "モデルの応答が不完全",

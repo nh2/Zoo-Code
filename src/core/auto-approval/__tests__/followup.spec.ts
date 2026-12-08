@@ -27,6 +27,12 @@ describe("Follow-up question auto-approval", () => {
 		}
 	})
 
+	it("asks the user and does not auto-answer several questions", async () => {
+		const text = JSON.stringify({ questions: [{ question: "Pick one?", suggest: [{ answer: "Yes" }] }] })
+
+		expect(await run(baseState, text)).toEqual({ decision: "ask" })
+	})
+
 	it("falls back to asking when the follow-up has no text payload", async () => {
 		// Exercises the `text || "{}"` fallback: a follow-up without any payload must
 		// not schedule an auto-answer timeout.

@@ -291,7 +291,14 @@
 		"goToSubtask": "Aufgabe anzeigen"
 	},
 	"questions": {
-		"hasQuestion": "Zoo hat eine Frage"
+		"hasQuestion": "Zoo hat eine Frage",
+		"hasQuestions": "Zoo hat Fragen"
+	},
+	"multipleQuestions": {
+		"tab": "Frage {{number}}",
+		"otherAnswer": "Andere Antwort…",
+		"answered": "{{count}} von {{total}} beantwortet",
+		"submit": "Antworten senden"
 	},
 	"taskCompleted": "Aufgabe abgeschlossen",
 	"modelResponseIncomplete": "Modellantwort unvollständig",

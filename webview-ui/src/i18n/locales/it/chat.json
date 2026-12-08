@@ -292,7 +292,14 @@
 		"goToSubtask": "Visualizza attività"
 	},
 	"questions": {
-		"hasQuestion": "Zoo ha una domanda"
+		"hasQuestion": "Zoo ha una domanda",
+		"hasQuestions": "Zoo ha delle domande"
+	},
+	"multipleQuestions": {
+		"tab": "Domanda {{number}}",
+		"otherAnswer": "Altra risposta…",
+		"answered": "{{count}} di {{total}} risposte",
+		"submit": "Invia risposte"
 	},
 	"taskCompleted": "Attività completata",
 	"modelResponseIncomplete": "Risposta del modello incompleta",

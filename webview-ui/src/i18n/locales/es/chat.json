@@ -292,7 +292,14 @@
 		"goToSubtask": "Ver tarea"
 	},
 	"questions": {
-		"hasQuestion": "Zoo tiene una pregunta"
+		"hasQuestion": "Zoo tiene una pregunta",
+		"hasQuestions": "Zoo tiene preguntas"
+	},
+	"multipleQuestions": {
+		"tab": "Pregunta {{number}}",
+		"otherAnswer": "Otra respuesta…",
+		"answered": "{{count}} de {{total}} respondidas",
+		"submit": "Enviar respuestas"
 	},
 	"taskCompleted": "Tarea completada",
 	"modelResponseIncomplete": "Respuesta del modelo incompleta",

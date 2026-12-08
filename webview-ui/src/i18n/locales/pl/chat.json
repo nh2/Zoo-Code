@@ -297,7 +297,14 @@
 		"goToSubtask": "Wyświetl zadanie"
 	},
 	"questions": {
-		"hasQuestion": "Zoo ma pytanie"
+		"hasQuestion": "Zoo ma pytanie",
+		"hasQuestions": "Zoo ma pytania"
+	},
+	"multipleQuestions": {
+		"tab": "Pytanie {{number}}",
+		"otherAnswer": "Inna odpowiedź…",
+		"answered": "Odpowiedziano na {{count}} z {{total}}",
+		"submit": "Wyślij odpowiedzi"
 	},
 	"taskCompleted": "Zadanie zakończone",
 	"modelResponseIncomplete": "Odpowiedź modelu niekompletna",

@@ -1,6 +1,8 @@
 import {
 	firstUsableSuggestion,
 	followUpDataSchema,
+	formatQuestionAnswers,
+	MULTIPLE_QUESTIONS_NO_ANSWER,
 	hasUsableAnswer,
 	suggestionItemSchema,
 	type SuggestionItem,
@@ -72,5 +74,18 @@ describe("followUpDataSchema", () => {
 			question: "Pick one?",
 			suggest: [{ answer: "Yes" }, { mode: "code" }, {}],
 		})
+	})
+})
+
+describe("formatQuestionAnswers", () => {
+	it("puts each answer after its question and marks missing answers", () => {
+		expect(
+			formatQuestionAnswers(
+				[{ question: "Which database?" }, { question: "Sign-in?" }, { question: "Port?" }],
+				["PostgreSQL", "   ", undefined],
+			),
+		).toBe(
+			`1. Which database?\nAnswer: PostgreSQL\n\n2. Sign-in?\nAnswer: ${MULTIPLE_QUESTIONS_NO_ANSWER}\n\n3. Port?\nAnswer: ${MULTIPLE_QUESTIONS_NO_ANSWER}`,
+		)
 	})
 })

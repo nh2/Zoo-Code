@@ -10,7 +10,36 @@ export interface FollowUpData {
 	question?: string
 	/** Array of suggested answers that the user can select */
 	suggest?: Array<SuggestionItem>
+	/** Set instead of `question` and `suggest` when the model asks several independent questions at once */
+	questions?: Array<FollowUpQuestion>
 }
+
+/**
+ * One of several questions that `ask_multiple_questions` shows together, each in its own tab.
+ */
+export interface FollowUpQuestion {
+	/** Short tab label */
+	header?: string
+	question: string
+	suggest: Array<SuggestionItem>
+}
+
+export const MULTIPLE_QUESTIONS_NO_ANSWER = "(no answer)"
+
+/**
+ * The reply that the model gets for `ask_multiple_questions`:
+ * Each answer follows its question, so that the model can match them.
+ */
+export const formatQuestionAnswers = (
+	questions: readonly Pick<FollowUpQuestion, "question">[],
+	answers: readonly (string | undefined)[],
+): string =>
+	questions
+		.map(({ question }, index) => {
+			const answer = answers[index]?.trim() || MULTIPLE_QUESTIONS_NO_ANSWER
+			return `${index + 1}. ${question}\nAnswer: ${answer}`
+		})
+		.join("\n\n")
 
 /**
  * Interface for a suggestion item with optional mode switching
@@ -80,6 +109,15 @@ export const suggestionItemSchema = z.object({
 export const followUpDataSchema = z.object({
 	question: z.string().optional(),
 	suggest: z.array(suggestionItemSchema).optional(),
+	questions: z
+		.array(
+			z.object({
+				header: z.string().optional(),
+				question: z.string(),
+				suggest: z.array(suggestionItemSchema),
+			}),
+		)
+		.optional(),
 })
 
 export type FollowUpDataType = z.infer<typeof followUpDataSchema>

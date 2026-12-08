@@ -292,7 +292,14 @@
 		"goToSubtask": "Görevi görüntüle"
 	},
 	"questions": {
-		"hasQuestion": "Zoo'nun bir sorusu var"
+		"hasQuestion": "Zoo'nun bir sorusu var",
+		"hasQuestions": "Zoo'nun soruları var"
+	},
+	"multipleQuestions": {
+		"tab": "Soru {{number}}",
+		"otherAnswer": "Başka bir yanıt…",
+		"answered": "{{total}} sorudan {{count}} yanıtlandı",
+		"submit": "Yanıtları gönder"
 	},
 	"taskCompleted": "Görev Tamamlandı",
 	"modelResponseIncomplete": "Model yanıtı eksik",

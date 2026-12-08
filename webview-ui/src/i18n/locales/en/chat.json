@@ -341,7 +341,14 @@
 		"goToSubtask": "View task"
 	},
 	"questions": {
-		"hasQuestion": "Zoo has a question"
+		"hasQuestion": "Zoo has a question",
+		"hasQuestions": "Zoo has questions"
+	},
+	"multipleQuestions": {
+		"tab": "Question {{number}}",
+		"otherAnswer": "Other answer…",
+		"answered": "{{count}} of {{total}} answered",
+		"submit": "Submit answers"
 	},
 	"taskCompleted": "Task Completed",
 	"error": "Error",

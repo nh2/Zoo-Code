@@ -3,6 +3,7 @@ import accessMcpResource from "./access_mcp_resource"
 import { apply_diff } from "./apply_diff"
 import applyPatch from "./apply_patch"
 import askFollowupQuestion from "./ask_followup_question"
+import askMultipleQuestions from "./ask_multiple_questions"
 import attemptCompletion from "./attempt_completion"
 import backgroundJob from "./background_job"
 import codebaseSearch from "./codebase_search"
@@ -53,6 +54,7 @@ export function getNativeTools(options: NativeToolsOptions = {}): OpenAI.Chat.Ch
 		apply_diff,
 		applyPatch,
 		askFollowupQuestion,
+		askMultipleQuestions,
 		attemptCompletion,
 		backgroundJob,
 		codebaseSearch,

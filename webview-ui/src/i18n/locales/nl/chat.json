@@ -286,7 +286,14 @@
 		"goToSubtask": "Taak weergeven"
 	},
 	"questions": {
-		"hasQuestion": "Zoo heeft een vraag"
+		"hasQuestion": "Zoo heeft een vraag",
+		"hasQuestions": "Zoo heeft vragen"
+	},
+	"multipleQuestions": {
+		"tab": "Vraag {{number}}",
+		"otherAnswer": "Ander antwoord…",
+		"answered": "{{count}} van {{total}} beantwoord",
+		"submit": "Antwoorden versturen"
 	},
 	"taskCompleted": "Taak voltooid",
 	"error": "Fout",

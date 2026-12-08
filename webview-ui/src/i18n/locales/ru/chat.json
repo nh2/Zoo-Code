@@ -293,7 +293,14 @@
 		"goToSubtask": "Просмотреть задачу"
 	},
 	"questions": {
-		"hasQuestion": "У Zoo есть вопрос"
+		"hasQuestion": "У Zoo есть вопрос",
+		"hasQuestions": "У Zoo есть вопросы"
+	},
+	"multipleQuestions": {
+		"tab": "Вопрос {{number}}",
+		"otherAnswer": "Другой ответ…",
+		"answered": "Отвечено {{count}} из {{total}}",
+		"submit": "Отправить ответы"
 	},
 	"taskCompleted": "Задача завершена",
 	"error": "Ошибка",

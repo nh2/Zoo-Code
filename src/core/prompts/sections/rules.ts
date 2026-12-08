@@ -85,6 +85,7 @@ export function getRulesSection(
 	const hasExecuteCommand = policy.tools.has("execute_command")
 	const hasSendUserMessage = policy.tools.has("send_user_message")
 	const hasAskFollowupQuestion = policy.tools.has("ask_followup_question")
+	const hasAskMultipleQuestions = policy.tools.has("ask_multiple_questions")
 	const hasListFiles = policy.tools.has("list_files")
 	const hasReadFile = policy.tools.has("read_file")
 	const hasAttemptCompletion = policy.tools.has("attempt_completion")
@@ -142,7 +143,11 @@ export function getRulesSection(
 
 	if (hasAskFollowupQuestion) {
 		rules.push(
-			`You are only allowed to ask the user questions using the ask_followup_question tool. Use this tool only when you need additional details to complete a task, and be sure to use a clear and concise question that will help you move forward with the task. When you ask a question, provide the user with 2-4 suggested answers based on your question so they don't need to do so much typing. The suggestions should be specific, actionable, and directly related to the completed task. They should be ordered by priority or logical sequence. However if you can use the available tools to avoid having to ask the user questions, you should do so.${
+			`You are only allowed to ask the user questions using the ask_followup_question tool. Use this tool only when you need additional details to complete a task, and be sure to use a clear and concise question that will help you move forward with the task. When you ask a question, provide the user with 2-4 suggested answers based on your question so they don't need to do so much typing. The suggestions should be specific, actionable, and directly related to the completed task. They should be ordered by priority or logical sequence.${
+				hasAskMultipleQuestions
+					? " When you have several questions that do not depend on each other's answers, ask them together with the ask_multiple_questions tool instead of one after the other."
+					: ""
+			} However if you can use the available tools to avoid having to ask the user questions, you should do so.${
 				hasListFiles
 					? ` For example, if the user mentions a file that may be in an outside directory like the Desktop, you should use the list_files tool to list the files in the Desktop and check if the file they are talking about is there, rather than asking the user to provide the file path themselves.`
 					: ""

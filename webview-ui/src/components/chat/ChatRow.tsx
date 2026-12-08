@@ -42,6 +42,7 @@ import { Mention } from "./Mention"
 import { isShowableTimestamp, MessageTimestamp } from "./MessageTimestamp"
 import { CheckpointSaved } from "./checkpoints/CheckpointSaved"
 import { FollowUpSuggest } from "./FollowUpSuggest"
+import { MultipleQuestions } from "./MultipleQuestions"
 import { BatchFilePermission } from "./BatchFilePermission"
 import { BatchDiffApproval } from "./BatchDiffApproval"
 import { ProgressIndicator } from "./ProgressIndicator"
@@ -431,7 +432,11 @@ export const ChatRowContent = ({
 			case "followup":
 				return [
 					<MessageCircleQuestionMark className="w-4 shrink-0" />,
-					<span style={{ color: normalColor, fontWeight: "bold" }}>{t("chat:questions.hasQuestion")}</span>,
+					<span style={{ color: normalColor, fontWeight: "bold" }}>
+						{!message.partial && safeJsonParse<FollowUpData>(message.text)?.questions
+							? t("chat:questions.hasQuestions")
+							: t("chat:questions.hasQuestion")}
+					</span>,
 				]
 			default:
 				return [null, null]
@@ -1836,19 +1841,30 @@ export const ChatRowContent = ({
 									{title}
 								</div>
 							)}
-							<div className="flex flex-col gap-2 ml-6">
-								<Markdown
-									markdown={message.partial === true ? message?.text : followUpData?.question}
-								/>
-								<FollowUpSuggest
-									suggestions={followUpData?.suggest}
-									onSuggestionClick={onSuggestionClick}
-									ts={message?.ts}
-									onCancelAutoApproval={onFollowUpUnmount}
-									isAnswered={isFollowUpAnswered}
-									isFollowUpAutoApprovalPaused={isFollowUpAutoApprovalPaused}
-								/>
-							</div>
+							{followUpData?.questions ? (
+								<div className="ml-6">
+									<MultipleQuestions
+										questions={followUpData.questions}
+										ts={message.ts}
+										isAnswered={isFollowUpAnswered}
+										onSubmit={(text, event) => onSuggestionClick?.({ answer: text }, event)}
+									/>
+								</div>
+							) : (
+								<div className="flex flex-col gap-2 ml-6">
+									<Markdown
+										markdown={message.partial === true ? message?.text : followUpData?.question}
+									/>
+									<FollowUpSuggest
+										suggestions={followUpData?.suggest}
+										onSuggestionClick={onSuggestionClick}
+										ts={message?.ts}
+										onCancelAutoApproval={onFollowUpUnmount}
+										isAnswered={isFollowUpAnswered}
+										isFollowUpAutoApprovalPaused={isFollowUpAutoApprovalPaused}
+									/>
+								</div>
+							)}
 						</>
 					)
 				case "auto_approval_max_req_reached": {

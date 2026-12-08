@@ -578,6 +578,12 @@ export class NativeToolCallParser {
 				}
 				break
 
+			case "ask_multiple_questions":
+				if (Array.isArray(partialArgs.questions)) {
+					nativeArgs = { questions: partialArgs.questions }
+				}
+				break
+
 			case "apply_diff":
 				if (partialArgs.path !== undefined || partialArgs.diff !== undefined) {
 					nativeArgs = {
@@ -945,6 +951,13 @@ export class NativeToolCallParser {
 							question: args.question,
 							follow_up: args.follow_up,
 						} as NativeArgsFor<TName>
+					}
+					break
+
+				case "ask_multiple_questions":
+					// The tool reports a precise error when `questions` has the wrong shape.
+					if (args.questions !== undefined) {
+						nativeArgs = { questions: args.questions } as NativeArgsFor<TName>
 					}
 					break
 

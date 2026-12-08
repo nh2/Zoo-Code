@@ -32,6 +32,7 @@ import { executeCommandTool, taskAllowEntryForCommand } from "../tools/ExecuteCo
 import { useMcpToolTool } from "../tools/UseMcpToolTool"
 import { accessMcpResourceTool } from "../tools/accessMcpResourceTool"
 import { askFollowupQuestionTool } from "../tools/AskFollowupQuestionTool"
+import { askMultipleQuestionsTool } from "../tools/AskMultipleQuestionsTool"
 import { switchModeTool } from "../tools/SwitchModeTool"
 import { attemptCompletionTool, AttemptCompletionCallbacks } from "../tools/AttemptCompletionTool"
 import { newTaskTool } from "../tools/NewTaskTool"
@@ -558,6 +559,8 @@ async function presentAssistantMessageBlock(cline: Task, policySnapshot: Request
 						return `[${block.name} for '${block.params.server_name}']`
 					case "ask_followup_question":
 						return `[${block.name} for '${block.params.question}']`
+					case "ask_multiple_questions":
+						return `[${block.name}]`
 					case "attempt_completion":
 						return `[${block.name}]`
 					case "switch_mode":
@@ -1104,6 +1107,14 @@ async function presentAssistantMessageBlock(cline: Task, policySnapshot: Request
 					break
 				case "ask_followup_question":
 					await askFollowupQuestionTool.handle(cline, block as ToolUse<"ask_followup_question">, {
+						askApproval,
+						handleError,
+						pushToolResult,
+						toolCallId,
+					})
+					break
+				case "ask_multiple_questions":
+					await askMultipleQuestionsTool.handle(cline, block as ToolUse<"ask_multiple_questions">, {
 						askApproval,
 						handleError,
 						pushToolResult,

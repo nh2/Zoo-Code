@@ -291,7 +291,14 @@
 		"goToSubtask": "कार्य देखें"
 	},
 	"questions": {
-		"hasQuestion": "Zoo का एक प्रश्न है"
+		"hasQuestion": "Zoo का एक प्रश्न है",
+		"hasQuestions": "Zoo के कुछ प्रश्न हैं"
+	},
+	"multipleQuestions": {
+		"tab": "प्रश्न {{number}}",
+		"otherAnswer": "अन्य उत्तर…",
+		"answered": "{{total}} में से {{count}} के उत्तर दिए गए",
+		"submit": "उत्तर भेजें"
 	},
 	"taskCompleted": "कार्य पूरा हुआ",
 	"modelResponseIncomplete": "मॉडल प्रतिक्रिया अपूर्ण",

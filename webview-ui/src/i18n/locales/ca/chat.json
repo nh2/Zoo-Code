@@ -292,7 +292,14 @@
 		"goToSubtask": "Veure tasca"
 	},
 	"questions": {
-		"hasQuestion": "Zoo té una pregunta"
+		"hasQuestion": "Zoo té una pregunta",
+		"hasQuestions": "Zoo té preguntes"
+	},
+	"multipleQuestions": {
+		"tab": "Pregunta {{number}}",
+		"otherAnswer": "Una altra resposta…",
+		"answered": "{{count}} de {{total}} respostes",
+		"submit": "Envia les respostes"
 	},
 	"taskCompleted": "Tasca completada",
 	"modelResponseIncomplete": "Resposta del model incompleta",

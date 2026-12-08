@@ -291,7 +291,14 @@
 		"goToSubtask": "查看任务"
 	},
 	"questions": {
-		"hasQuestion": "Zoo有一个问题"
+		"hasQuestion": "Zoo有一个问题",
+		"hasQuestions": "Zoo有几个问题"
+	},
+	"multipleQuestions": {
+		"tab": "问题 {{number}}",
+		"otherAnswer": "其他回答…",
+		"answered": "已回答 {{count}}/{{total}}",
+		"submit": "提交回答"
 	},
 	"taskCompleted": "任务完成",
 	"modelResponseIncomplete": "模型响应不完整",

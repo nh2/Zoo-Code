@@ -101,6 +101,7 @@ export const toolParamNames = [
 	"message",
 	"cwd",
 	"follow_up",
+	"questions", // ask_multiple_questions parameter
 	"task",
 	"size",
 	"query",
@@ -169,6 +170,9 @@ export type NativeToolArgs = {
 	ask_followup_question: {
 		question: string
 		follow_up: Array<{ text: string; mode?: string }>
+	}
+	ask_multiple_questions: {
+		questions: Array<{ header?: string | null; question: string; suggestions: string[] }>
 	}
 	codebase_search: { query: string; path?: string }
 	generate_image: GenerateImageParams
@@ -261,6 +265,7 @@ export const TOOL_GROUPS: Record<ToolGroup, ToolGroupConfig> = {
 // Tools that are always available to all modes.
 export const ALWAYS_AVAILABLE_TOOLS: ToolName[] = [
 	"ask_followup_question",
+	"ask_multiple_questions",
 	"attempt_completion",
 	"switch_mode",
 	"new_task",

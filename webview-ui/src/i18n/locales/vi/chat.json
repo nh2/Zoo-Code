@@ -291,7 +291,14 @@
 		"goToSubtask": "Xem nhiệm vụ"
 	},
 	"questions": {
-		"hasQuestion": "Zoo có một câu hỏi"
+		"hasQuestion": "Zoo có một câu hỏi",
+		"hasQuestions": "Zoo có một số câu hỏi"
+	},
+	"multipleQuestions": {
+		"tab": "Câu hỏi {{number}}",
+		"otherAnswer": "Câu trả lời khác…",
+		"answered": "Đã trả lời {{count}}/{{total}}",
+		"submit": "Gửi câu trả lời"
 	},
 	"taskCompleted": "Nhiệm vụ hoàn thành",
 	"modelResponseIncomplete": "Phản hồi của mô hình không đầy đủ",
