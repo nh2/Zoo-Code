@@ -1,5 +1,7 @@
 // cd webview-ui && npx vitest run src/components/mcp/__tests__/McpArgumentsView.spec.tsx
 
+import type { McpTool } from "@roo-code/types"
+
 import { render, screen, fireEvent } from "@src/utils/test-utils"
 
 import { McpArgumentsView } from "../McpArgumentsView"
@@ -8,14 +10,22 @@ vi.mock("@src/components/common/CodeBlock", () => ({
 	default: ({
 		source,
 		language,
+		languages,
+		transformers,
 		toolbarActions,
 	}: {
 		source: string
 		language: string
+		languages?: string[]
+		transformers?: Array<{ name?: string }>
 		toolbarActions?: React.ReactNode
 	}) => (
 		<>
-			<pre data-testid="code-block" data-language={language}>
+			<pre
+				data-testid="code-block"
+				data-language={language}
+				data-languages={(languages ?? []).join(",")}
+				data-transformers={(transformers ?? []).map((transformer) => transformer.name).join(",")}>
 				{source}
 			</pre>
 			<div data-testid="code-block-toolbar">{toolbarActions}</div>
@@ -90,5 +100,52 @@ describe("McpArgumentsView", () => {
 	it("shows no notice for ordinary text", () => {
 		render(<McpArgumentsView argumentsText={args} />)
 		expect(screen.queryByTestId("mcp-arguments-invisible-notice")).toBeNull()
+	})
+})
+
+describe("McpArgumentsView argument languages", () => {
+	const tool = (argumentLanguages?: Record<string, string>): McpTool => ({
+		name: "run",
+		inputSchema: {
+			type: "object",
+			properties: { command: { type: "string", contentMediaType: "text/x-shellscript" } },
+		},
+		...(argumentLanguages ? { argumentLanguages } : {}),
+	})
+
+	it("highlights a hinted argument in YAML, and loads its language", () => {
+		render(<McpArgumentsView argumentsText={args} tool={tool()} />)
+
+		const code = screen.getByTestId("code-block")
+		expect(code).toHaveAttribute("data-languages", "shellscript")
+		expect(code).toHaveAttribute("data-transformers", "zoo:embedded-languages,zoo:invisible-characters")
+	})
+
+	it("writes a one-line hinted argument as a block in YAML only", () => {
+		const oneLine = JSON.stringify({ command: "ls -la", note: "ls -la" })
+		render(<McpArgumentsView argumentsText={oneLine} tool={tool()} />)
+
+		expect(screen.getByTestId("code-block").textContent).toBe("command: |-\n  ls -la\nnote: ls -la")
+		fireEvent.change(screen.getByTestId("format-select"), { target: { value: "json" } })
+		expect(screen.getByTestId("code-block").textContent).toBe(JSON.stringify(JSON.parse(oneLine), null, 2))
+	})
+
+	it("does not embed languages in JSON", () => {
+		render(<McpArgumentsView argumentsText={args} tool={tool()} />)
+		fireEvent.change(screen.getByTestId("format-select"), { target: { value: "json" } })
+
+		const code = screen.getByTestId("code-block")
+		expect(code).toHaveAttribute("data-languages", "")
+		expect(code).toHaveAttribute("data-transformers", "zoo:invisible-characters")
+	})
+
+	it.each([
+		["without a tool", undefined],
+		["when the user turned highlighting off", tool({ command: "none" })],
+	])("only marks invisible characters %s", (_name, t) => {
+		render(<McpArgumentsView argumentsText={JSON.stringify({ command: "ls" })} tool={t} />)
+
+		expect(screen.getByTestId("code-block")).toHaveAttribute("data-transformers", "zoo:invisible-characters")
+		expect(screen.getByTestId("code-block").textContent).toBe("command: ls")
 	})
 })

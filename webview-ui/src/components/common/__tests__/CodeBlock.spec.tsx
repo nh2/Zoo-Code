@@ -177,6 +177,16 @@ describe("CodeBlock", () => {
 		expect(container.querySelector("code")).toHaveClass("hljs", "language-typescript", "extra-transformer")
 	})
 
+	it("loads the extra languages before highlighting", async () => {
+		const languages = ["python", "sql"]
+		render(<CodeBlock source="a: 1" language="yaml" languages={languages} />)
+
+		await waitFor(() => {
+			expect(getHighlighter).toHaveBeenCalledWith("python")
+			expect(getHighlighter).toHaveBeenCalledWith("sql")
+		})
+	})
+
 	it("handles theme switching", async () => {
 		const code = "const x = 1;"
 		document.body.className = "light"

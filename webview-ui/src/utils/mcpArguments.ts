@@ -24,11 +24,38 @@ export function parseMcpArguments(text: string | undefined): unknown {
  * `version: "1.1"` quotes strings such as `no` that a YAML 1.1 reader would take for booleans,
  * and `lineWidth: 0` keeps long lines unfolded, so the shown text is the value.
  */
-export function formatMcpArguments(value: unknown, format: McpArgumentsFormat): string {
+export function formatMcpArguments(
+	value: unknown,
+	format: McpArgumentsFormat,
+	/** Top-level string arguments to write as literal blocks (`|-`) even when they are one line. */
+	blockArguments: readonly string[] = [],
+): string {
 	if (format === "json") {
 		return JSON.stringify(value, null, 2)
 	}
-	return YAML.stringify(value, { lineWidth: 0, blockQuote: "literal", version: "1.1" }).replace(/\n$/, "")
+	const options = { lineWidth: 0, blockQuote: "literal", version: "1.1" } as const
+	const doc = new YAML.Document(value, options)
+	const forced = blockArguments.flatMap((name) => {
+		const node = doc.get(name, true)
+		if (!YAML.isScalar(node) || typeof node.value !== "string" || node.value === "") {
+			return []
+		}
+		node.type = "BLOCK_LITERAL"
+		return [{ name, node, expected: node.value }]
+	})
+	let text = doc.toString(options)
+	// Some strings do not survive as blocks, e.g. `yaml` writes "   " as a block that reads back as "".
+	if (forced.length > 0) {
+		const parsed: unknown = YAML.parse(text, options)
+		const changed = forced.filter(
+			({ name, expected }) => (parsed as Record<string, unknown> | null)?.[name] !== expected,
+		)
+		if (changed.length > 0) {
+			changed.forEach(({ node }) => (node.type = undefined))
+			text = doc.toString(options)
+		}
+	}
+	return text.replace(/\n$/, "")
 }
 
 /**

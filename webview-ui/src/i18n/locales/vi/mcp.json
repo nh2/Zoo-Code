@@ -14,7 +14,11 @@
 		"alwaysAllow": "Luôn cho phép",
 		"parameters": "Tham số",
 		"noDescription": "Không có mô tả",
-		"togglePromptInclusion": "Bật/tắt bao gồm trong lời nhắc"
+		"togglePromptInclusion": "Bật/tắt bao gồm trong lời nhắc",
+		"argumentLanguage": "Tô sáng {{argument}}",
+		"argumentLanguageFromServer": "Từ máy chủ: {{language}}",
+		"argumentLanguageFromServerNone": "Từ máy chủ: không có",
+		"argumentLanguageNone": "Không (văn bản thuần)"
 	},
 	"arguments": {
 		"format": "Định dạng đối số",

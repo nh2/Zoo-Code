@@ -14,7 +14,11 @@
 		"alwaysAllow": "Altijd toestaan",
 		"parameters": "Parameters",
 		"noDescription": "Geen beschrijving",
-		"togglePromptInclusion": "Inclusie in prompt in-/uitschakelen"
+		"togglePromptInclusion": "Inclusie in prompt in-/uitschakelen",
+		"argumentLanguage": "Markering van {{argument}}",
+		"argumentLanguageFromServer": "Van de server: {{language}}",
+		"argumentLanguageFromServerNone": "Van de server: geen",
+		"argumentLanguageNone": "Geen (platte tekst)"
 	},
 	"arguments": {
 		"format": "Indeling van argumenten",

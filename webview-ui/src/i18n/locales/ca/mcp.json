@@ -14,7 +14,11 @@
 		"alwaysAllow": "Permet sempre",
 		"parameters": "Paràmetres",
 		"noDescription": "Sense descripció",
-		"togglePromptInclusion": "Canviar inclusió al prompt"
+		"togglePromptInclusion": "Canviar inclusió al prompt",
+		"argumentLanguage": "Ressaltat de {{argument}}",
+		"argumentLanguageFromServer": "Del servidor: {{language}}",
+		"argumentLanguageFromServerNone": "Del servidor: cap",
+		"argumentLanguageNone": "Cap (text sense format)"
 	},
 	"arguments": {
 		"format": "Format dels arguments",

@@ -49,6 +49,8 @@ interface CodeBlockProps {
 	toolbarActions?: React.ReactNode
 	/** Applied after the built-in ones; pass a stable (memoized) array, since a new one highlights again. */
 	transformers?: ShikiTransformer[]
+	/** More languages the transformers highlight with, loaded first; pass a stable (memoized) array. */
+	languages?: string[]
 }
 
 const CodeBlockButton = styled.button`
@@ -188,6 +190,7 @@ const CodeBlock = memo(
 		toolbarActions,
 		collapsedHeight,
 		transformers,
+		languages,
 	}: CodeBlockProps) => {
 		// Use word wrap from props, default to true
 		const wordWrap = initialWordWrap
@@ -240,6 +243,7 @@ const CodeBlock = memo(
 				}
 
 				const highlighter = await getHighlighter(currentLanguage)
+				await Promise.all((languages ?? []).map((extra) => getHighlighter(extra)))
 				if (!isMountedRef.current) return
 
 				const hast = await highlighter.codeToHast(source || "", {
@@ -313,7 +317,7 @@ const CodeBlock = memo(
 					collapseTimeout2Ref.current = null
 				}
 			}
-		}, [source, currentLanguage, collapsedHeight, codeTheme, transformers])
+		}, [source, currentLanguage, collapsedHeight, codeTheme, transformers, languages])
 
 		// Check if content height exceeds collapsed height whenever content changes
 		useEffect(() => {

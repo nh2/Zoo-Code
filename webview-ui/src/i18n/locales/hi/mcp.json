@@ -14,7 +14,11 @@
 		"alwaysAllow": "हमेशा अनुमति दें",
 		"parameters": "पैरामीटर",
 		"noDescription": "कोई विवरण नहीं",
-		"togglePromptInclusion": "प्रॉम्प्ट में शामिल करना टॉगल करें"
+		"togglePromptInclusion": "प्रॉम्प्ट में शामिल करना टॉगल करें",
+		"argumentLanguage": "{{argument}} की हाइलाइटिंग",
+		"argumentLanguageFromServer": "सर्वर से: {{language}}",
+		"argumentLanguageFromServerNone": "सर्वर से: कोई नहीं",
+		"argumentLanguageNone": "कोई नहीं (सादा टेक्स्ट)"
 	},
 	"arguments": {
 		"format": "आर्ग्युमेंट का फ़ॉर्मैट",

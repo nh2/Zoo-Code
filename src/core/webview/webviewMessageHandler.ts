@@ -2153,6 +2153,27 @@ export const webviewMessageHandler = async (
 			}
 			break
 		}
+		case "setMcpToolArgumentLanguage": {
+			if (!message.serverName || !message.toolName || !message.argumentName) {
+				break
+			}
+			try {
+				await provider
+					.getMcpHub()
+					?.setToolArgumentLanguage(
+						message.serverName,
+						message.source === "project" ? "project" : "global",
+						message.toolName,
+						message.argumentName,
+						message.argumentLanguage || undefined,
+					)
+			} catch (error) {
+				provider.log(
+					`Failed to set the argument highlighting of tool ${message.toolName}: ${error instanceof Error ? error.message : String(error)}`,
+				)
+			}
+			break
+		}
 		case "toggleMcpServer": {
 			try {
 				await provider

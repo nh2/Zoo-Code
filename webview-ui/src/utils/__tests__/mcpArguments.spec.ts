@@ -1,6 +1,7 @@
 // cd webview-ui && npx vitest run src/utils/__tests__/mcpArguments.spec.ts
 
 import { createHighlighter, type Highlighter } from "shiki"
+import YAML from "yaml"
 
 import {
 	countInvisibleCharacters,
@@ -63,6 +64,40 @@ describe("formatMcpArguments", () => {
 	it("does not fold long lines", () => {
 		const long = "x".repeat(300)
 		expect(formatMcpArguments({ a: `${long}\n${long}` }, "yaml")).toBe(`a: |-\n  ${long}\n  ${long}`)
+	})
+
+	describe("with block arguments", () => {
+		it.each([
+			["a plain one-liner", "ls -la", "command: |-\n  ls -la"],
+			["a one-liner YAML would quote", 'echo "a: b" # x', 'command: |-\n  echo "a: b" # x'],
+			["a value YAML 1.1 reads as a boolean", "no", "command: |-\n  no"],
+			["leading spaces", "  ls", "command: |2-\n    ls"],
+		])("writes %s as a literal block", (_name, command, expected) => {
+			expect(formatMcpArguments({ command }, "yaml", ["command"])).toBe(expected)
+		})
+
+		it.each([
+			["only spaces", "   "],
+			["empty", ""],
+			["a carriage return", "echo a\r\necho b"],
+			["a control character", "\u0007bell"],
+		])("keeps the normal style for a string with %s", (_name, command) => {
+			expect(formatMcpArguments({ command }, "yaml", ["command"])).toBe(formatMcpArguments({ command }, "yaml"))
+		})
+
+		it("leaves other arguments, nested values, non-strings and JSON alone", () => {
+			const args = { command: "ls", other: "ls", options: { command: "ls" }, timeout: 5 }
+			expect(formatMcpArguments(args, "yaml", ["command", "options", "timeout", "missing"])).toBe(
+				"command: |-\n  ls\nother: ls\noptions:\n  command: ls\ntimeout: 5",
+			)
+			expect(formatMcpArguments(args, "json", ["command"])).toBe(JSON.stringify(args, null, 2))
+		})
+
+		it("always reads back as the same value", () => {
+			const args = { a: "ls", b: "   ", c: "x\n", d: "x\n\n", e: "\n", f: "\tx", g: "#x", h: "- y", i: "a\r\nb" }
+			const text = formatMcpArguments(args, "yaml", Object.keys(args))
+			expect(YAML.parse(text, { version: "1.1" })).toEqual(args)
+		})
 	})
 })
 

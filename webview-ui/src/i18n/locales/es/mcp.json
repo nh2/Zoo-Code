@@ -14,7 +14,11 @@
 		"alwaysAllow": "Permitir siempre",
 		"parameters": "Parámetros",
 		"noDescription": "Sin descripción",
-		"togglePromptInclusion": "Alternar inclusión en el prompt"
+		"togglePromptInclusion": "Alternar inclusión en el prompt",
+		"argumentLanguage": "Resaltado de {{argument}}",
+		"argumentLanguageFromServer": "Del servidor: {{language}}",
+		"argumentLanguageFromServerNone": "Del servidor: ninguno",
+		"argumentLanguageNone": "Ninguno (texto sin formato)"
 	},
 	"arguments": {
 		"format": "Formato de los argumentos",

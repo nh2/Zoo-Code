@@ -1,11 +1,79 @@
 import { useRef } from "react"
 import { VSCodeCheckbox } from "@vscode/webview-ui-toolkit/react"
 
-import type { McpTool } from "@roo-code/types"
+import { MCP_ARGUMENT_LANGUAGE_NONE, type McpTool } from "@roo-code/types"
 
 import { useAppTranslation } from "@src/i18n/TranslationContext"
 import { vscode } from "@src/utils/vscode"
-import { StandardTooltip, ToggleSwitch } from "@/components/ui"
+import {
+	ARGUMENT_LANGUAGE_CHOICES,
+	argumentLanguageName,
+	isStringArgument,
+	schemaArgumentLanguages,
+} from "@src/utils/mcpArgumentLanguages"
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+	StandardTooltip,
+	ToggleSwitch,
+} from "@/components/ui"
+
+const FROM_SERVER = "fromServer"
+
+/** How the arguments view highlights one argument: as the server's schema says, as plain text, or in a chosen language. */
+const ArgumentLanguageSelect = ({
+	tool,
+	argumentName,
+	serverName,
+	serverSource,
+}: {
+	tool: McpTool
+	argumentName: string
+	serverName: string
+	serverSource?: "global" | "project"
+}) => {
+	const { t } = useAppTranslation()
+	const fromSchema = schemaArgumentLanguages(tool)[argumentName]
+	const value = tool.argumentLanguages?.[argumentName] ?? FROM_SERVER
+
+	return (
+		<Select
+			value={value}
+			onValueChange={(next) =>
+				vscode.postMessage({
+					type: "setMcpToolArgumentLanguage",
+					serverName,
+					source: serverSource || "global",
+					toolName: tool.name,
+					argumentName,
+					argumentLanguage: next === FROM_SERVER ? undefined : next,
+				})
+			}>
+			<SelectTrigger
+				className="h-6 px-2 text-xs ml-auto shrink-0"
+				aria-label={t("mcp:tool.argumentLanguage", { argument: argumentName })}
+				data-testid={`argument-language-${tool.name}-${argumentName}`}>
+				<SelectValue />
+			</SelectTrigger>
+			<SelectContent>
+				<SelectItem value={FROM_SERVER}>
+					{fromSchema
+						? t("mcp:tool.argumentLanguageFromServer", { language: argumentLanguageName(fromSchema) })
+						: t("mcp:tool.argumentLanguageFromServerNone")}
+				</SelectItem>
+				<SelectItem value={MCP_ARGUMENT_LANGUAGE_NONE}>{t("mcp:tool.argumentLanguageNone")}</SelectItem>
+				{ARGUMENT_LANGUAGE_CHOICES.map(({ id, name }) => (
+					<SelectItem key={id} value={id}>
+						{name}
+					</SelectItem>
+				))}
+			</SelectContent>
+		</Select>
+	)
+}
 
 type McpToolRowProps = {
 	tool: McpTool
@@ -121,14 +189,22 @@ const McpToolRow = ({ tool, serverName, serverSource, alwaysAllowMcp, isInChatCo
 									tool.inputSchema.required.includes(paramName)
 
 								return (
-									<div key={paramName} className="flex items-baseline mt-1">
-										<code className="text-vscode-textPreformat-foreground mr-2">
+									<div key={paramName} className="flex items-baseline gap-2 mt-1">
+										<code className="text-vscode-textPreformat-foreground">
 											{paramName}
 											{isRequired && <span className="text-vscode-errorForeground">*</span>}
 										</code>
 										<span className="break-words text-vscode-descriptionForeground">
 											{schema.description || t("mcp:tool.noDescription")}
 										</span>
+										{serverName && !isInChatContext && isStringArgument(schema) && (
+											<ArgumentLanguageSelect
+												tool={tool}
+												argumentName={paramName}
+												serverName={serverName}
+												serverSource={serverSource}
+											/>
+										)}
 									</div>
 								)
 							},

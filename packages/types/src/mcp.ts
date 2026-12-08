@@ -75,6 +75,11 @@ export type McpTool = {
 	inputSchema?: object
 	alwaysAllow?: boolean
 	enabledForPrompt?: boolean
+	/**
+	 * The user's highlighting language per top-level argument, overriding the
+	 * `contentMediaType` of the tool's input schema. {@link MCP_ARGUMENT_LANGUAGE_NONE} turns highlighting off.
+	 */
+	argumentLanguages?: Record<string, string>
 }
 
 export type McpResource = {
@@ -186,3 +191,6 @@ export function countEnabledMcpTools(servers: McpServer[]): EnabledMcpToolsCount
 
 	return { enabledToolCount: toolCount, enabledServerCount: serverCount }
 }
+
+/** An argument highlighting override that shows the argument as plain text. */
+export const MCP_ARGUMENT_LANGUAGE_NONE = "none"

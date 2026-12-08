@@ -1344,6 +1344,115 @@ describe("McpHub", () => {
 		})
 	})
 
+	describe("setToolArgumentLanguage", () => {
+		const connectTo = (config: object) => {
+			vi.mocked(fs.readFile).mockResolvedValueOnce(JSON.stringify(config))
+			// The double provides only the server fields the settings update reads; it never talks to the client.
+			const mockConnection = {
+				type: "connected",
+				server: { name: "slack", config: "{}", status: "connected", source: "global" },
+				client: {},
+				transport: {},
+			} as unknown as ConnectedMcpConnection
+			mcpHub.connections = [mockConnection]
+		}
+		const writtenServerConfig = () => {
+			const calls = vi.mocked(fs.writeFile).mock.calls
+			return JSON.parse(calls[calls.length - 1][1] as string).mcpServers.slack
+		}
+
+		it("stores a language for one argument of one tool", async () => {
+			connectTo({ mcpServers: { slack: { type: "stdio", command: "node", alwaysAllow: ["read"] } } })
+
+			await mcpHub.setToolArgumentLanguage("slack", "global", "post_message", "text", "markdown")
+
+			expect(writtenServerConfig()).toEqual({
+				type: "stdio",
+				command: "node",
+				alwaysAllow: ["read"],
+				toolArgumentLanguages: { post_message: { text: "markdown" } },
+			})
+		})
+
+		it("removes an override, and the empty maps it leaves", async () => {
+			connectTo({
+				mcpServers: {
+					slack: {
+						type: "stdio",
+						command: "node",
+						toolArgumentLanguages: { post_message: { text: "none" } },
+					},
+				},
+			})
+
+			await mcpHub.setToolArgumentLanguage("slack", "global", "post_message", "text", undefined)
+
+			expect(writtenServerConfig()).toEqual({ type: "stdio", command: "node" })
+		})
+
+		it("keeps the overrides of other arguments and tools", async () => {
+			connectTo({
+				mcpServers: {
+					slack: {
+						type: "stdio",
+						command: "node",
+						toolArgumentLanguages: { post_message: { text: "markdown" }, run: { code: "python" } },
+					},
+				},
+			})
+
+			await mcpHub.setToolArgumentLanguage("slack", "global", "post_message", "blocks", "json")
+
+			expect(writtenServerConfig().toolArgumentLanguages).toEqual({
+				post_message: { text: "markdown", blocks: "json" },
+				run: { code: "python" },
+			})
+		})
+
+		it("does not rewrite the file when nothing changes", async () => {
+			connectTo({
+				mcpServers: {
+					slack: {
+						type: "stdio",
+						command: "node",
+						toolArgumentLanguages: { post_message: { text: "markdown" } },
+					},
+				},
+			})
+			vi.mocked(fs.writeFile).mockClear()
+
+			await mcpHub.setToolArgumentLanguage("slack", "global", "post_message", "text", "markdown")
+
+			expect(fs.writeFile).not.toHaveBeenCalled()
+		})
+	})
+
+	describe("fetchToolsList with argument languages", () => {
+		it("attaches the configured argument languages to their tool only", async () => {
+			const config = {
+				mcpServers: {
+					slack: { type: "stdio", command: "node", toolArgumentLanguages: { post: { text: "markdown" } } },
+				},
+			}
+			vi.mocked(fs.readFile).mockResolvedValue(JSON.stringify(config))
+			const request = vi.fn().mockResolvedValue({ tools: [{ name: "post" }, { name: "list" }] })
+			// The double provides only the server fields and the `request` that fetchToolsList uses.
+			mcpHub.connections = [
+				{
+					type: "connected",
+					server: { name: "slack", config: "{}", status: "connected", source: "global" },
+					client: { request },
+					transport: {},
+				} as unknown as ConnectedMcpConnection,
+			]
+
+			const tools = await mcpHub["fetchToolsList"]("slack", "global")
+
+			expect(tools.find((tool) => tool.name === "post")?.argumentLanguages).toEqual({ text: "markdown" })
+			expect(tools.find((tool) => tool.name === "list")).not.toHaveProperty("argumentLanguages")
+		})
+	})
+
 	describe("toggleToolAlwaysAllow", () => {
 		it("should add tool to always allow list when enabling", async () => {
 			const mockConfig = {

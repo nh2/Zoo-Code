@@ -15,7 +15,11 @@
 		"alwaysAllow": "總是允許",
 		"parameters": "參數",
 		"noDescription": "暫無說明",
-		"togglePromptInclusion": "切換提示包含狀態"
+		"togglePromptInclusion": "切換提示包含狀態",
+		"argumentLanguage": "{{argument}} 的醒目提示",
+		"argumentLanguageFromServer": "來自伺服器：{{language}}",
+		"argumentLanguageFromServerNone": "來自伺服器：無",
+		"argumentLanguageNone": "無（純文字）"
 	},
 	"arguments": {
 		"format": "引數格式",

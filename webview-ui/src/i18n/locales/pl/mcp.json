@@ -14,7 +14,11 @@
 		"alwaysAllow": "Zawsze pozwalaj",
 		"parameters": "Parametry",
 		"noDescription": "Brak opisu",
-		"togglePromptInclusion": "Przełącz uwzględnianie w podpowiedzi"
+		"togglePromptInclusion": "Przełącz uwzględnianie w podpowiedzi",
+		"argumentLanguage": "Podświetlanie {{argument}}",
+		"argumentLanguageFromServer": "Z serwera: {{language}}",
+		"argumentLanguageFromServerNone": "Z serwera: brak",
+		"argumentLanguageNone": "Brak (zwykły tekst)"
 	},
 	"arguments": {
 		"format": "Format argumentów",

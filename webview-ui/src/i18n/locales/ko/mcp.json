@@ -14,7 +14,11 @@
 		"alwaysAllow": "항상 허용",
 		"parameters": "매개변수",
 		"noDescription": "설명 없음",
-		"togglePromptInclusion": "프롬프트 포함 여부 전환"
+		"togglePromptInclusion": "프롬프트 포함 여부 전환",
+		"argumentLanguage": "{{argument}} 강조 표시",
+		"argumentLanguageFromServer": "서버 지정: {{language}}",
+		"argumentLanguageFromServerNone": "서버 지정: 없음",
+		"argumentLanguageNone": "없음(일반 텍스트)"
 	},
 	"arguments": {
 		"format": "인수 형식",

@@ -6,6 +6,7 @@ import { useAppTranslation } from "@src/i18n/TranslationContext"
 import {
 	type ExtensionMessage,
 	type ClineAskUseMcpServer,
+	type McpTool,
 	type McpExecutionStatus,
 	mcpExecutionStatusSchema,
 } from "@roo-code/types"
@@ -64,11 +65,7 @@ interface McpExecutionProps {
 	toolName?: string
 	isArguments?: boolean
 	server?: {
-		tools?: Array<{
-			name: string
-			description?: string
-			alwaysAllow?: boolean
-		}>
+		tools?: McpTool[]
 		source?: "global" | "project"
 	}
 	useMcpServer?: ClineAskUseMcpServer
@@ -277,7 +274,10 @@ export const McpExecution = ({
 							"mt-1 pt-1":
 								!isArguments && (useMcpServer?.type === "use_mcp_tool" || (toolName && serverName)),
 						})}>
-						<McpArgumentsView argumentsText={argumentsText} />
+						<McpArgumentsView
+							argumentsText={argumentsText}
+							tool={server?.tools?.find((tool) => tool.name === toolName)}
+						/>
 					</div>
 				)}
 

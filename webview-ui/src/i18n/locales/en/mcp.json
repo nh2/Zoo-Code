@@ -15,7 +15,11 @@
 		"alwaysAllow": "Always allow",
 		"parameters": "Parameters",
 		"noDescription": "No description",
-		"togglePromptInclusion": "Toggle inclusion in prompt"
+		"togglePromptInclusion": "Toggle inclusion in prompt",
+		"argumentLanguage": "Highlighting of {{argument}}",
+		"argumentLanguageFromServer": "From the server: {{language}}",
+		"argumentLanguageFromServerNone": "From the server: none",
+		"argumentLanguageNone": "None (plain text)"
 	},
 	"arguments": {
 		"format": "Arguments format",

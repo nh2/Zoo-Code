@@ -657,6 +657,7 @@ export interface WebviewMessage {
 		| "refreshAllMcpServers"
 		| "toggleToolAlwaysAllow"
 		| "toggleToolEnabledForPrompt"
+		| "setMcpToolArgumentLanguage"
 		| "toggleMcpServer"
 		| "updateMcpTimeout"
 		| "enhancePrompt"
@@ -816,6 +817,9 @@ export interface WebviewMessage {
 	toolName?: string
 	alwaysAllow?: boolean
 	isEnabled?: boolean
+	/** For setMcpToolArgumentLanguage: the top-level argument, and its language (absent to use the schema hint). */
+	argumentName?: string
+	argumentLanguage?: string
 	mode?: string
 	promptMode?: string | "enhance"
 	customPrompt?: PromptComponent

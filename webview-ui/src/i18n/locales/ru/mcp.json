@@ -14,7 +14,11 @@
 		"alwaysAllow": "Всегда разрешать",
 		"parameters": "Параметры",
 		"noDescription": "Нет описания",
-		"togglePromptInclusion": "Переключить включение в промпт"
+		"togglePromptInclusion": "Переключить включение в промпт",
+		"argumentLanguage": "Подсветка {{argument}}",
+		"argumentLanguageFromServer": "От сервера: {{language}}",
+		"argumentLanguageFromServerNone": "От сервера: нет",
+		"argumentLanguageNone": "Нет (обычный текст)"
 	},
 	"arguments": {
 		"format": "Формат аргументов",

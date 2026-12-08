@@ -14,7 +14,11 @@
 		"alwaysAllow": "Immer erlauben",
 		"parameters": "Parameter",
 		"noDescription": "Keine Beschreibung",
-		"togglePromptInclusion": "Einbeziehung in Prompt umschalten"
+		"togglePromptInclusion": "Einbeziehung in Prompt umschalten",
+		"argumentLanguage": "Hervorhebung von {{argument}}",
+		"argumentLanguageFromServer": "Vom Server: {{language}}",
+		"argumentLanguageFromServerNone": "Vom Server: keine",
+		"argumentLanguageNone": "Keine (nur Text)"
 	},
 	"arguments": {
 		"format": "Format der Argumente",

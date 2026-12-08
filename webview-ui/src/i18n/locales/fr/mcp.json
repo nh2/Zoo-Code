@@ -14,7 +14,11 @@
 		"alwaysAllow": "Toujours autoriser",
 		"parameters": "Paramètres",
 		"noDescription": "Aucune description",
-		"togglePromptInclusion": "Basculer l'inclusion dans le prompt"
+		"togglePromptInclusion": "Basculer l'inclusion dans le prompt",
+		"argumentLanguage": "Coloration de {{argument}}",
+		"argumentLanguageFromServer": "Du serveur : {{language}}",
+		"argumentLanguageFromServerNone": "Du serveur : aucune",
+		"argumentLanguageNone": "Aucune (texte brut)"
 	},
 	"arguments": {
 		"format": "Format des arguments",

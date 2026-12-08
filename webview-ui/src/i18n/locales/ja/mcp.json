@@ -14,7 +14,11 @@
 		"alwaysAllow": "常に許可",
 		"parameters": "パラメータ",
 		"noDescription": "説明なし",
-		"togglePromptInclusion": "プロンプトへの含有を切り替える"
+		"togglePromptInclusion": "プロンプトへの含有を切り替える",
+		"argumentLanguage": "{{argument}} のハイライト",
+		"argumentLanguageFromServer": "サーバーの指定: {{language}}",
+		"argumentLanguageFromServerNone": "サーバーの指定: なし",
+		"argumentLanguageNone": "なし（プレーンテキスト）"
 	},
 	"arguments": {
 		"format": "引数の形式",

@@ -15,7 +15,11 @@
 		"alwaysAllow": "Selalu izinkan",
 		"parameters": "Parameter",
 		"noDescription": "Tidak ada deskripsi",
-		"togglePromptInclusion": "Aktifkan daya untuk meminta"
+		"togglePromptInclusion": "Aktifkan daya untuk meminta",
+		"argumentLanguage": "Penyorotan {{argument}}",
+		"argumentLanguageFromServer": "Dari server: {{language}}",
+		"argumentLanguageFromServerNone": "Dari server: tidak ada",
+		"argumentLanguageNone": "Tidak ada (teks biasa)"
 	},
 	"arguments": {
 		"format": "Format argumen",

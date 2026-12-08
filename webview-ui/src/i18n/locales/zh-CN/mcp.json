@@ -14,7 +14,11 @@
 		"alwaysAllow": "始终允许",
 		"parameters": "参数",
 		"noDescription": "无描述",
-		"togglePromptInclusion": "切换在提示中的包含"
+		"togglePromptInclusion": "切换在提示中的包含",
+		"argumentLanguage": "{{argument}} 的高亮",
+		"argumentLanguageFromServer": "来自服务器：{{language}}",
+		"argumentLanguageFromServerNone": "来自服务器：无",
+		"argumentLanguageNone": "无（纯文本）"
 	},
 	"arguments": {
 		"format": "参数格式",

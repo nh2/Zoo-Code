@@ -14,7 +14,11 @@
 		"alwaysAllow": "Her zaman izin ver",
 		"parameters": "Parametreler",
 		"noDescription": "Açıklama yok",
-		"togglePromptInclusion": "Komut isteminde dahil etmeyi aç/kapat"
+		"togglePromptInclusion": "Komut isteminde dahil etmeyi aç/kapat",
+		"argumentLanguage": "{{argument}} vurgulaması",
+		"argumentLanguageFromServer": "Sunucudan: {{language}}",
+		"argumentLanguageFromServerNone": "Sunucudan: yok",
+		"argumentLanguageNone": "Yok (düz metin)"
 	},
 	"arguments": {
 		"format": "Argüman biçimi",

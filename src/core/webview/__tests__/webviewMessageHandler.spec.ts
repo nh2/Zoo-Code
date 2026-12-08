@@ -84,6 +84,7 @@ import * as copilotProvider from "../../../api/providers/github-copilot"
 import { webviewMessageHandler } from "../webviewMessageHandler"
 import { registerCopilotModelBroadcast } from "../../../services/language-models/copilotModelBroadcast"
 import type { ClineProvider } from "../ClineProvider"
+import type { WebviewMessage } from "@roo-code/types"
 import { experimentDefault } from "../../../shared/experiments"
 import type { Task } from "../../task/Task"
 import { flushModels, getModels } from "../../../api/providers/fetchers/modelCache"
@@ -2344,6 +2345,42 @@ describe("webviewMessageHandler - cancelExecutionWithReason", () => {
 
 		expect(cancelExecutionWithReason).toHaveBeenCalledWith("42", "wrong dir")
 		expect(vi.mocked(mockClineProvider.postMessageToWebview).mock.calls.map(([m]) => m)).toEqual(posted)
+	})
+})
+
+describe("webviewMessageHandler - setMcpToolArgumentLanguage", () => {
+	const setToolArgumentLanguage = vi.fn()
+
+	beforeEach(() => {
+		setToolArgumentLanguage.mockReset()
+		// The hub double provides only setToolArgumentLanguage.
+		const hub = { setToolArgumentLanguage } as Partial<NonNullable<ReturnType<ClineProvider["getMcpHub"]>>>
+		Object.defineProperty(mockClineProvider, "getMcpHub", { value: () => hub, configurable: true })
+	})
+
+	it.each<[string, Pick<WebviewMessage, "argumentLanguage" | "source">, [string, string | undefined]]>([
+		["sets a language", { argumentLanguage: "python", source: "project" }, ["project", "python"]],
+		["clears an override", { argumentLanguage: "", source: undefined }, ["global", undefined]],
+	])("%s for one argument", async (_name, fields, [source, language]) => {
+		await webviewMessageHandler(mockClineProvider, {
+			type: "setMcpToolArgumentLanguage",
+			serverName: "srv",
+			toolName: "run",
+			argumentName: "code",
+			...fields,
+		})
+
+		expect(setToolArgumentLanguage).toHaveBeenCalledWith("srv", source, "run", "code", language)
+	})
+
+	it("ignores a message without an argument name", async () => {
+		await webviewMessageHandler(mockClineProvider, {
+			type: "setMcpToolArgumentLanguage",
+			serverName: "srv",
+			toolName: "run",
+		})
+
+		expect(setToolArgumentLanguage).not.toHaveBeenCalled()
 	})
 })
 
