@@ -18,6 +18,7 @@ import { Button } from "@src/components/ui"
 
 import CodeBlock from "../common/CodeBlock"
 import McpToolRow from "../mcp/McpToolRow"
+import { McpArgumentsView } from "../mcp/McpArgumentsView"
 
 import { AbortButtonWithReason, CancelTooLateNotice } from "./CancelWithReason"
 import { Markdown } from "./Markdown"
@@ -128,39 +129,7 @@ export const McpExecution = ({
 		return { isJson: false, formatted: responseText }
 	}, [responseText, isResponseExpanded, tryParseJson, status])
 
-	// Only parse arguments data when complete to avoid parsing partial JSON
-	const argumentsData = useMemo(() => {
-		if (!argumentsText) {
-			return { isJson: false, formatted: "" }
-		}
-
-		// For arguments, we don't have a streaming status, so we check if it looks like complete JSON
-		const trimmed = argumentsText.trim()
-
-		// Basic check for complete JSON structure
-		if (
-			trimmed &&
-			((trimmed.startsWith("{") && trimmed.endsWith("}")) || (trimmed.startsWith("[") && trimmed.endsWith("]")))
-		) {
-			// Try to parse, but if it fails, return as-is
-			try {
-				const parsed = JSON.parse(trimmed)
-				return {
-					isJson: true,
-					formatted: JSON.stringify(parsed, null, 2),
-				}
-			} catch {
-				// JSON structure looks complete but is invalid, return as-is
-				return { isJson: false, formatted: argumentsText }
-			}
-		}
-
-		// For non-JSON or incomplete data, just return as-is
-		return { isJson: false, formatted: argumentsText }
-	}, [argumentsText])
-
 	const formattedResponseText = responseData.formatted
-	const formattedArgumentsText = argumentsData.formatted
 	const responseIsJson = responseData.isJson
 
 	const onToggleResponseExpand = useCallback(() => {
@@ -308,7 +277,7 @@ export const McpExecution = ({
 							"mt-1 pt-1":
 								!isArguments && (useMcpServer?.type === "use_mcp_tool" || (toolName && serverName)),
 						})}>
-						<CodeBlock source={formattedArgumentsText} language="json" />
+						<McpArgumentsView argumentsText={argumentsText} />
 					</div>
 				)}
 

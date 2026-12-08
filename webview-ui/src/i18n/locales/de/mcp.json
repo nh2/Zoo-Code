@@ -16,6 +16,13 @@
 		"noDescription": "Keine Beschreibung",
 		"togglePromptInclusion": "Einbeziehung in Prompt umschalten"
 	},
+	"arguments": {
+		"format": "Format der Argumente",
+		"yaml": "YAML",
+		"json": "JSON",
+		"invisibleCharacters_one": "{{count}} unsichtbares Zeichen, angezeigt als <U+…>",
+		"invisibleCharacters_other": "{{count}} unsichtbare Zeichen, angezeigt als <U+…>"
+	},
 	"tabs": {
 		"tools": "Tools",
 		"resources": "Ressourcen",

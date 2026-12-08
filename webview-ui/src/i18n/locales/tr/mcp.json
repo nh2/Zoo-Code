@@ -16,6 +16,13 @@
 		"noDescription": "Açıklama yok",
 		"togglePromptInclusion": "Komut isteminde dahil etmeyi aç/kapat"
 	},
+	"arguments": {
+		"format": "Argüman biçimi",
+		"yaml": "YAML",
+		"json": "JSON",
+		"invisibleCharacters_one": "{{count}} görünmez karakter, <U+…> olarak gösteriliyor",
+		"invisibleCharacters_other": "{{count}} görünmez karakter, <U+…> olarak gösteriliyor"
+	},
 	"tabs": {
 		"tools": "Araçlar",
 		"resources": "Kaynaklar",

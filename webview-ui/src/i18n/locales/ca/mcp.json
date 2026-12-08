@@ -16,6 +16,14 @@
 		"noDescription": "Sense descripció",
 		"togglePromptInclusion": "Canviar inclusió al prompt"
 	},
+	"arguments": {
+		"format": "Format dels arguments",
+		"yaml": "YAML",
+		"json": "JSON",
+		"invisibleCharacters_one": "{{count}} caràcter invisible, mostrat com a <U+…>",
+		"invisibleCharacters_many": "{{count}} caràcters invisibles, mostrats com a <U+…>",
+		"invisibleCharacters_other": "{{count}} caràcters invisibles, mostrats com a <U+…>"
+	},
 	"tabs": {
 		"tools": "Eines",
 		"resources": "Recursos",

@@ -17,6 +17,13 @@
 		"noDescription": "No description",
 		"togglePromptInclusion": "Toggle inclusion in prompt"
 	},
+	"arguments": {
+		"format": "Arguments format",
+		"yaml": "YAML",
+		"json": "JSON",
+		"invisibleCharacters_one": "{{count}} invisible character, shown as <U+…>",
+		"invisibleCharacters_other": "{{count}} invisible characters, shown as <U+…>"
+	},
 	"tabs": {
 		"tools": "Tools",
 		"resources": "Resources",

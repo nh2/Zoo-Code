@@ -16,6 +16,12 @@
 		"noDescription": "설명 없음",
 		"togglePromptInclusion": "프롬프트 포함 여부 전환"
 	},
+	"arguments": {
+		"format": "인수 형식",
+		"yaml": "YAML",
+		"json": "JSON",
+		"invisibleCharacters_other": "보이지 않는 문자 {{count}}개, <U+…>(으)로 표시됨"
+	},
 	"tabs": {
 		"tools": "도구",
 		"resources": "리소스",

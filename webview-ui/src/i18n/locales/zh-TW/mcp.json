@@ -17,6 +17,12 @@
 		"noDescription": "暫無說明",
 		"togglePromptInclusion": "切換提示包含狀態"
 	},
+	"arguments": {
+		"format": "引數格式",
+		"yaml": "YAML",
+		"json": "JSON",
+		"invisibleCharacters_other": "{{count}} 個不可見字元，顯示為 <U+…>"
+	},
 	"tabs": {
 		"tools": "工具",
 		"resources": "資源",

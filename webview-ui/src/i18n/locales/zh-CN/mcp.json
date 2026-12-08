@@ -16,6 +16,12 @@
 		"noDescription": "无描述",
 		"togglePromptInclusion": "切换在提示中的包含"
 	},
+	"arguments": {
+		"format": "参数格式",
+		"yaml": "YAML",
+		"json": "JSON",
+		"invisibleCharacters_other": "{{count}} 个不可见字符，显示为 <U+…>"
+	},
 	"tabs": {
 		"tools": "工具",
 		"resources": "资源",

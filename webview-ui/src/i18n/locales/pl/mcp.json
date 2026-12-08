@@ -16,6 +16,15 @@
 		"noDescription": "Brak opisu",
 		"togglePromptInclusion": "Przełącz uwzględnianie w podpowiedzi"
 	},
+	"arguments": {
+		"format": "Format argumentów",
+		"yaml": "YAML",
+		"json": "JSON",
+		"invisibleCharacters_one": "{{count}} niewidoczny znak, pokazany jako <U+…>",
+		"invisibleCharacters_few": "{{count}} niewidoczne znaki, pokazane jako <U+…>",
+		"invisibleCharacters_many": "{{count}} niewidocznych znaków, pokazanych jako <U+…>",
+		"invisibleCharacters_other": "{{count}} niewidocznego znaku, pokazane jako <U+…>"
+	},
 	"tabs": {
 		"tools": "Narzędzia",
 		"resources": "Zasoby",

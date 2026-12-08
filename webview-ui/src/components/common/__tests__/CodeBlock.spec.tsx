@@ -161,6 +161,22 @@ describe("CodeBlock", () => {
 		await waitFor(() => expect(scroller.scrollTop).toBe(600))
 	})
 
+	it("applies extra transformers after its own", async () => {
+		const transformers = [
+			{
+				code(node: { properties: Record<string, unknown> }) {
+					node.properties.class = `${node.properties.class} extra-transformer`
+				},
+			},
+		]
+		const { container } = render(
+			<CodeBlock source="const x = 1" language="typescript" transformers={transformers} />,
+		)
+
+		await waitFor(() => expect(container.querySelector("code.extra-transformer")).toBeInTheDocument())
+		expect(container.querySelector("code")).toHaveClass("hljs", "language-typescript", "extra-transformer")
+	})
+
 	it("handles theme switching", async () => {
 		const code = "const x = 1;"
 		document.body.className = "light"
@@ -244,5 +260,21 @@ describe("CodeBlock", () => {
 				fireEvent.click(copyButton)
 			})
 		}
+	})
+
+	it("shows toolbar actions left of the copy button", () => {
+		render(
+			<CodeBlock
+				source="a: 1"
+				language="yaml"
+				toolbarActions={<button data-testid="extra-action">YAML</button>}
+			/>,
+		)
+
+		const action = screen.getByTestId("extra-action")
+		const copyButton = screen.getAllByRole("button").find((btn) => btn.querySelector("svg.lucide-copy"))!
+		expect(action.compareDocumentPosition(copyButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+		const toolbar = action.parentElement?.parentElement
+		expect(toolbar).toContainElement(copyButton)
 	})
 })

@@ -45,6 +45,10 @@ interface CodeBlockProps {
 	initialWordWrap?: boolean
 	collapsedHeight?: number
 	initialWindowShade?: boolean
+	/** Controls shown in the hover toolbar, left of the built-in buttons. */
+	toolbarActions?: React.ReactNode
+	/** Applied after the built-in ones; pass a stable (memoized) array, since a new one highlights again. */
+	transformers?: ShikiTransformer[]
 }
 
 const CodeBlockButton = styled.button`
@@ -181,7 +185,9 @@ const CodeBlock = memo(
 		preStyle,
 		initialWordWrap = true,
 		initialWindowShade = true,
+		toolbarActions,
 		collapsedHeight,
+		transformers,
 	}: CodeBlockProps) => {
 		// Use word wrap from props, default to true
 		const wordWrap = initialWordWrap
@@ -257,6 +263,7 @@ const CodeBlock = memo(
 								return node
 							},
 						},
+						...(transformers ?? []),
 					] as ShikiTransformer[],
 				})
 				if (!isMountedRef.current) return
@@ -306,7 +313,7 @@ const CodeBlock = memo(
 					collapseTimeout2Ref.current = null
 				}
 			}
-		}, [source, currentLanguage, collapsedHeight, codeTheme])
+		}, [source, currentLanguage, collapsedHeight, codeTheme, transformers])
 
 		// Check if content height exceeds collapsed height whenever content changes
 		useEffect(() => {
@@ -643,6 +650,7 @@ const CodeBlock = memo(
 						ref={copyButtonWrapperRef}
 						onMouseOver={() => updateCodeBlockButtonPosition()}
 						style={{ gap: 0 }}>
+						{toolbarActions && <div className="flex items-center mr-1">{toolbarActions}</div>}
 						{showCollapseButton && (
 							<StandardTooltip
 								content={t(`chat:codeblock.tooltips.${windowShade ? "expand" : "collapse"}`)}

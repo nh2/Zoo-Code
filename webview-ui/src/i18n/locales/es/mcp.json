@@ -16,6 +16,14 @@
 		"noDescription": "Sin descripción",
 		"togglePromptInclusion": "Alternar inclusión en el prompt"
 	},
+	"arguments": {
+		"format": "Formato de los argumentos",
+		"yaml": "YAML",
+		"json": "JSON",
+		"invisibleCharacters_one": "{{count}} carácter invisible, mostrado como <U+…>",
+		"invisibleCharacters_many": "{{count}} caracteres invisibles, mostrados como <U+…>",
+		"invisibleCharacters_other": "{{count}} caracteres invisibles, mostrados como <U+…>"
+	},
 	"tabs": {
 		"tools": "Herramientas",
 		"resources": "Recursos",

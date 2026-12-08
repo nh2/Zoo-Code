@@ -16,6 +16,12 @@
 		"noDescription": "説明なし",
 		"togglePromptInclusion": "プロンプトへの含有を切り替える"
 	},
+	"arguments": {
+		"format": "引数の形式",
+		"yaml": "YAML",
+		"json": "JSON",
+		"invisibleCharacters_other": "{{count}} 個の不可視文字（<U+…> と表示）"
+	},
 	"tabs": {
 		"tools": "ツール",
 		"resources": "リソース",

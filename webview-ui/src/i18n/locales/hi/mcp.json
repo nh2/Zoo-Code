@@ -16,6 +16,13 @@
 		"noDescription": "कोई विवरण नहीं",
 		"togglePromptInclusion": "प्रॉम्प्ट में शामिल करना टॉगल करें"
 	},
+	"arguments": {
+		"format": "आर्ग्युमेंट का फ़ॉर्मैट",
+		"yaml": "YAML",
+		"json": "JSON",
+		"invisibleCharacters_one": "{{count}} अदृश्य अक्षर, <U+…> के रूप में दिखाया गया",
+		"invisibleCharacters_other": "{{count}} अदृश्य अक्षर, <U+…> के रूप में दिखाए गए"
+	},
 	"tabs": {
 		"tools": "टूल्स",
 		"resources": "संसाधन",

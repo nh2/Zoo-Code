@@ -16,6 +16,15 @@
 		"noDescription": "Нет описания",
 		"togglePromptInclusion": "Переключить включение в промпт"
 	},
+	"arguments": {
+		"format": "Формат аргументов",
+		"yaml": "YAML",
+		"json": "JSON",
+		"invisibleCharacters_one": "{{count}} невидимый символ, показан как <U+…>",
+		"invisibleCharacters_few": "{{count}} невидимых символа, показаны как <U+…>",
+		"invisibleCharacters_many": "{{count}} невидимых символов, показаны как <U+…>",
+		"invisibleCharacters_other": "{{count}} невидимого символа, показаны как <U+…>"
+	},
 	"tabs": {
 		"tools": "Инструменты",
 		"resources": "Ресурсы",

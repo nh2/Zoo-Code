@@ -17,6 +17,12 @@
 		"noDescription": "Tidak ada deskripsi",
 		"togglePromptInclusion": "Aktifkan daya untuk meminta"
 	},
+	"arguments": {
+		"format": "Format argumen",
+		"yaml": "YAML",
+		"json": "JSON",
+		"invisibleCharacters_other": "{{count}} karakter tak terlihat, ditampilkan sebagai <U+…>"
+	},
 	"tabs": {
 		"tools": "Tools",
 		"resources": "Resources",

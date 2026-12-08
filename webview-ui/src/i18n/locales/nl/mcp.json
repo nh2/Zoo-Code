@@ -16,6 +16,13 @@
 		"noDescription": "Geen beschrijving",
 		"togglePromptInclusion": "Inclusie in prompt in-/uitschakelen"
 	},
+	"arguments": {
+		"format": "Indeling van argumenten",
+		"yaml": "YAML",
+		"json": "JSON",
+		"invisibleCharacters_one": "{{count}} onzichtbaar teken, getoond als <U+…>",
+		"invisibleCharacters_other": "{{count}} onzichtbare tekens, getoond als <U+…>"
+	},
 	"tabs": {
 		"tools": "Tools",
 		"resources": "Bronnen",

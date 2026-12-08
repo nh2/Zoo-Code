@@ -16,6 +16,12 @@
 		"noDescription": "Không có mô tả",
 		"togglePromptInclusion": "Bật/tắt bao gồm trong lời nhắc"
 	},
+	"arguments": {
+		"format": "Định dạng đối số",
+		"yaml": "YAML",
+		"json": "JSON",
+		"invisibleCharacters_other": "{{count}} ký tự vô hình, hiển thị dưới dạng <U+…>"
+	},
 	"tabs": {
 		"tools": "Công cụ",
 		"resources": "Tài nguyên",
